@@ -139,7 +139,6 @@ def test_brahma_maya_exception_skips_hanuman():
     assert result["status"] == "failed"
     assert result["failed_agent"] == "maya"
     assert "RuntimeError" in result["error"]
-    assert "design agent crashed" in result["error"]
 
 
 # --- Conditional routing: Hanuman fails ---
@@ -181,7 +180,6 @@ def test_brahma_hanuman_exception_status():
     assert result["status"] == "failed"
     assert result["failed_agent"] == "hanuman"
     assert "RuntimeError" in result["error"]
-    assert "coding agent crashed" in result["error"]
 
 
 # --- Input validation ---

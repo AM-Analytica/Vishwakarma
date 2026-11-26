@@ -11,7 +11,7 @@ Three components form the foundation:
 | Component | Role | Description |
 |-----------|------|-------------|
 | **Brahma** | Orchestrator | The central LangGraph orchestrator. Executes a sequential workflow: Maya → Hanuman → Final State. |
-| **Maya** | Design Agent | Mock agent. Receives a requirement, returns a predefined implementation plan. |
+| **Maya** | Design Agent | Mock agent or LLM-powered agent. Receives a requirement, returns an implementation plan. |
 | **Hanuman** | Coding Agent | Mock agent. Receives Maya's plan, returns a predefined implementation result. |
 
 ### Architecture
@@ -39,12 +39,25 @@ uv sync
 ### Usage
 
 ```bash
-# Run a requirement through Brahma
+# Run a requirement through Brahma (mock Maya — default)
 vishwakarma "Build a calculator"
+
+# Use the LLM-powered Maya (requires OPENROUTER_API_KEY)
+vishwakarma --maya llm "Build a calculator"
 
 # Or as a module
 uv run python -m vishwakarma "Build a calculator"
 ```
+
+### Environment Variables (LLM Maya)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `OPENROUTER_API_KEY` | (none) | API key for OpenRouter. Required for `--maya llm`. |
+| `VISHWAKARMA_MODEL` | `z-ai/glm-5.2` | LLM model name |
+| `VISHWAKARMA_BASE_URL` | `https://openrouter.ai/api/v1` | API endpoint URL |
+| `VISHWAKARMA_TIMEOUT` | `60` | Request timeout in seconds |
+| `VISHWAKARMA_MAX_TOKENS` | `4096` | Maximum output tokens |
 
 ### Testing
 
@@ -62,18 +75,23 @@ Vishwakarma/
 ├── src/
 │   └── vishwakarma/
 │       ├── __init__.py
-│       ├── cli.py              # CLI entry point
+│       ├── cli.py              # CLI entry point (--maya mock|llm)
 │       ├── graph.py            # Brahma — the orchestrator
-│       ├── state.py             # WorkflowState schema
+│       ├── state.py            # WorkflowState schema
+│       ├── prompts/
+│       │   └── maya.md         # Maya system prompt
 │       └── agents/
 │           ├── __init__.py
-│           ├── base.py          # AgentBackend protocol
-│           ├── maya.py          # Maya — mock design agent
-│           └── hanuman.py       # Hanuman — mock coding agent
+│           ├── base.py         # AgentBackend protocol + AgentResult
+│           ├── maya.py         # Maya — mock design agent
+│           ├── llm_maya.py     # Maya — LLM-powered design agent
+│           └── hanuman.py      # Hanuman — mock coding agent
 ├── tests/
 │   ├── test_graph.py
 │   ├── test_maya.py
-│   └── test_hanuman.py
+│   ├── test_llm_maya.py
+│   ├── test_hanuman.py
+│   └── test_cli.py
 ├── conversations/
 ├── decisions/
 └── docs/
@@ -93,12 +111,31 @@ Built on top of Milestone 1:
 - **Git repository** — initialized with .gitignore, Milestone 1 baseline committed separately.
 - **Reproducibility** — narrowed requires-python to tested range, removed dead imports.
 
+## Milestone 2 — LLM-Powered Maya
+
+Replaced mock Maya with a real LLM-powered design agent while keeping Brahma and Hanuman unchanged.
+
+- **LLMMayaAgent** — uses the OpenAI Python SDK pointed at OpenRouter (or any OpenAI-compatible endpoint). Makes exactly one API call per execution.
+- **Mock MayaAgent retained** — deterministic tests use the mock. Default CLI mode is mock to prevent accidental API usage.
+- **Environment-based configuration** — model, base URL, timeout, and max tokens via env vars with constructor override.
+- **Credentials from env vars** — `OPENROUTER_API_KEY` only. Never in config files, logs, or error messages.
+- **System prompt** — loaded from `prompts/maya.md`, packaged with the application.
+- **CLI --maya mock|llm** — select Maya backend at runtime. Default: mock.
+- **Token usage reporting** — `agent.last_usage` after each call. No cost tracking infrastructure.
+- **Safe error handling** — all exceptions sanitized (type name only, no raw messages, no credentials).
+- **Brahma exception sanitization** — existing raw exception formatting fixed; error messages no longer include `{e}`.
+- **Integration tests** — require explicit opt-in (`VISHWAKARMA_INTEGRATION_TEST=1`), never run automatically.
+
 ## Out of Scope
 
-- ModelBackend / real LLM integration
+- ModelBackend protocol (premature — OpenAI SDK already abstracts the model)
 - Persistence (checkpointer, store)
-- Timeout mechanism
-- APIs / external integrations
-- Real coding agents
+- Timeout mechanism beyond SDK timeout
+- Streaming
+- Retry logic beyond SDK defaults
+- Cost tracking infrastructure
+- Additional agents beyond Maya and Hanuman
+- Tool execution / conditional routing beyond Maya failure
+- Configuration frameworks (constructor params + env vars suffice)
 
 These will be addressed in future milestones.

@@ -3,6 +3,7 @@
 import argparse
 
 from .agents.maya import MayaAgent
+from .agents.llm_maya import LLMMayaAgent
 from .agents.hanuman import HanumanAgent
 from .graph import Brahma
 
@@ -24,9 +25,19 @@ def main(argv=None):
         "requirement",
         help="The requirement to process through the Brahma orchestrator.",
     )
+    parser.add_argument(
+        "--maya",
+        choices=["mock", "llm"],
+        default="mock",
+        help="Maya design agent backend: mock (default) or llm (requires OPENROUTER_API_KEY).",
+    )
     args = parser.parse_args(argv)
 
-    brahma = Brahma(design_agent=MayaAgent(), coding_agent=HanumanAgent())
+    if args.maya == "llm":
+        design_agent = LLMMayaAgent()
+    else:
+        design_agent = MayaAgent()
+    brahma = Brahma(design_agent=design_agent, coding_agent=HanumanAgent())
     result = brahma.run(args.requirement)
 
     print("=== Vishwakarma — Brahma Orchestration ===\n")
@@ -38,6 +49,13 @@ def main(argv=None):
         print(f"Hanuman's Implementation:\n{result['implementation']}\n")
     if result.get("error"):
         print(f"Error: {result['error']}\n")
+    usage = getattr(design_agent, "last_usage", None)
+    if usage:
+        print(
+            f"Token usage: {usage['prompt_tokens']} input, "
+            f"{usage['completion_tokens']} output, "
+            f"{usage['total_tokens']} total\n"
+        )
     print("=== Workflow Complete ===")
 
     return result

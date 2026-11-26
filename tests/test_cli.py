@@ -70,3 +70,43 @@ def test_cli_no_arguments():
     """The CLI with no arguments should raise SystemExit (argparse)."""
     with pytest.raises(SystemExit):
         main([])
+
+
+# --- --maya option tests ---
+
+
+def test_cli_maya_mock_default():
+    """The CLI should default to mock Maya."""
+    captured = StringIO()
+    with redirect_stdout(captured):
+        result = main(["test requirement"])
+    assert result["status"] == "completed"
+    assert "Implementation Plan" in result["plan"]
+
+
+def test_cli_maya_mock_explicit():
+    """The CLI with --maya mock should use the mock Maya."""
+    captured = StringIO()
+    with redirect_stdout(captured):
+        result = main(["--maya", "mock", "test requirement"])
+    assert result["status"] == "completed"
+    assert "Implementation Plan" in result["plan"]
+
+
+def test_cli_maya_llm_no_key(monkeypatch):
+    """The CLI with --maya llm but no API key should fail gracefully."""
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    captured = StringIO()
+    with redirect_stdout(captured):
+        result = main(["--maya", "llm", "test requirement"])
+
+    output = captured.getvalue()
+    assert result["status"] == "failed"
+    assert "API key" in result["error"]
+    assert "Error" in output
+
+
+def test_cli_maya_invalid_choice():
+    """The CLI with invalid --maya value should raise SystemExit."""
+    with pytest.raises(SystemExit):
+        main(["--maya", "invalid", "test requirement"])

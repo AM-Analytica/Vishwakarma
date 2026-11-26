@@ -74,7 +74,7 @@ class Brahma:
             return {
                 "plan": "",
                 "status": "failed",
-                "error": f"Maya raised {type(e).__name__}: {e}",
+                "error": f"Maya raised {type(e).__name__}",
                 "failed_agent": "maya",
             }
 
@@ -98,7 +98,7 @@ class Brahma:
             return {
                 "implementation": "",
                 "status": "failed",
-                "error": f"Hanuman raised {type(e).__name__}: {e}",
+                "error": f"Hanuman raised {type(e).__name__}",
                 "failed_agent": "hanuman",
             }
 
