@@ -3,7 +3,7 @@ name = "vishwakarma"
 version = "0.1.0"
 description = "Vishwakarma — AI agent orchestration harness. Sankalp se srishti."
 readme = "README.md"
-requires-python = ">=3.11,<3.15"
+requires-python = ">=3.11,<3.13"
 dependencies = [
     "langgraph>=0.2.0",
     "langchain-core>=0.3.0",

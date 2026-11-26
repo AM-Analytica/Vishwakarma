@@ -11,13 +11,15 @@ with real implementations without changing the orchestration logic.
 from langgraph.graph import StateGraph, START, END
 
 from .state import WorkflowState
-from .agents.base import AgentBackend
+from .agents.base import AgentBackend, AgentResult
 
 
 class Brahma:
     """Brahma — the central orchestrator.
 
     Orchestrates a sequential workflow: Maya → Hanuman → Final State.
+    If Maya fails, the workflow terminates without invoking Hanuman.
+    If Hanuman fails, the workflow terminates with a failed status.
     Agent backends are injected at construction time.
 
     Args:
@@ -26,38 +28,98 @@ class Brahma:
         coding_agent: Agent that receives a plan and returns an implementation.
             Must satisfy the AgentBackend protocol.
 
+    Raises:
+        TypeError: If either agent does not satisfy the AgentBackend protocol.
+
     Example:
         >>> brahma = Brahma(design_agent=MayaAgent(), coding_agent=HanumanAgent())
         >>> result = brahma.run("Build a calculator")
+        >>> result["status"]  # "completed" or "failed"
         >>> result["plan"]       # Maya's plan
         >>> result["implementation"]  # Hanuman's implementation
     """
 
     def __init__(self, design_agent: AgentBackend, coding_agent: AgentBackend):
+        if not isinstance(design_agent, AgentBackend):
+            raise TypeError(
+                f"design_agent must satisfy the AgentBackend protocol, "
+                f"got {type(design_agent).__name__}"
+            )
+        if not isinstance(coding_agent, AgentBackend):
+            raise TypeError(
+                f"coding_agent must satisfy the AgentBackend protocol, "
+                f"got {type(coding_agent).__name__}"
+            )
         self.design_agent = design_agent
         self.coding_agent = coding_agent
         self.graph = self._build_graph()
 
     def _maya_node(self, state: WorkflowState) -> dict:
-        """Maya node — transforms requirement into implementation plan."""
-        plan = self.design_agent.run(state["requirement"], dict(state))
-        return {"plan": plan}
+        """Maya node — transforms requirement into implementation plan.
+
+        On success, returns {"plan": plan}. On failure, returns
+        {"plan": "", "status": "failed", "error": ..., "failed_agent": "maya"}.
+        """
+        try:
+            result = self.design_agent.run(state["requirement"], dict(state))
+            if result.success:
+                return {"plan": result.output}
+            return {
+                "plan": "",
+                "status": "failed",
+                "error": result.error or "Maya agent failed without error message",
+                "failed_agent": "maya",
+            }
+        except Exception as e:
+            return {
+                "plan": "",
+                "status": "failed",
+                "error": f"Maya raised {type(e).__name__}: {e}",
+                "failed_agent": "maya",
+            }
 
     def _hanuman_node(self, state: WorkflowState) -> dict:
-        """Hanuman node — transforms plan into implementation result."""
-        implementation = self.coding_agent.run(state["plan"], dict(state))
-        return {"implementation": implementation}
+        """Hanuman node — transforms plan into implementation result.
+
+        On success, returns {"implementation": impl, "status": "completed"}.
+        On failure, returns {"implementation": "", "status": "failed", ...}.
+        """
+        try:
+            result = self.coding_agent.run(state["plan"], dict(state))
+            if result.success:
+                return {"implementation": result.output, "status": "completed"}
+            return {
+                "implementation": "",
+                "status": "failed",
+                "error": result.error or "Hanuman agent failed without error message",
+                "failed_agent": "hanuman",
+            }
+        except Exception as e:
+            return {
+                "implementation": "",
+                "status": "failed",
+                "error": f"Hanuman raised {type(e).__name__}: {e}",
+                "failed_agent": "hanuman",
+            }
+
+    def _route_after_maya(self, state: WorkflowState) -> str:
+        """Route after Maya: skip Hanuman if Maya failed."""
+        if state.get("status") == "failed":
+            return END
+        return "hanuman"
 
     def _build_graph(self):
         """Build and compile the LangGraph workflow.
 
-        Graph: START → maya → hanuman → END
+        Graph: START → maya → [conditional] → hanuman → END
+        If Maya fails, the conditional edge routes directly to END,
+        skipping Hanuman entirely.
         """
         builder = StateGraph(WorkflowState)
         builder.add_node("maya", self._maya_node)
         builder.add_node("hanuman", self._hanuman_node)
         builder.add_edge(START, "maya")
-        builder.add_edge("maya", "hanuman")
+        builder.add_conditional_edges("maya", self._route_after_maya)
         builder.add_edge("hanuman", END)
         return builder.compile()
 
@@ -65,9 +127,20 @@ class Brahma:
         """Run a requirement through the Brahma orchestrator.
 
         Args:
-            requirement: The input requirement string.
+            requirement: The input requirement string. Must be a non-empty string.
 
         Returns:
             The final WorkflowState with all fields populated.
+            Check result["status"] for "completed" or "failed".
+
+        Raises:
+            ValueError: If requirement is empty or not a string.
         """
-        return self.graph.invoke({"requirement": requirement})
+        if not requirement or not isinstance(requirement, str):
+            raise ValueError("requirement must be a non-empty string")
+        return self.graph.invoke({
+            "requirement": requirement,
+            "status": "running",
+            "error": "",
+            "failed_agent": "",
+        })

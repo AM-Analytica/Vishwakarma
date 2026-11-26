@@ -1,10 +1,11 @@
 """Tests for the CLI."""
 
-import sys
 from io import StringIO
 from contextlib import redirect_stdout
 
-from vishwakarma.cli import main
+import pytest
+
+from vishwakarma.cli import main, cli
 
 
 def test_cli_runs_requirement():
@@ -17,6 +18,7 @@ def test_cli_runs_requirement():
     assert "Vishwakarma" in output
     assert "Maya" in output
     assert "Hanuman" in output
+    assert "completed" in output
     assert result["requirement"] == "test requirement"
     assert "plan" in result
     assert "implementation" in result
@@ -29,3 +31,42 @@ def test_cli_handles_special_chars():
         result = main(["Build a 'quote' & <test>"])
 
     assert result["requirement"] == "Build a 'quote' & <test>"
+
+
+def test_cli_returns_zero_on_success():
+    """The CLI should return 0 when the workflow succeeds."""
+    captured = StringIO()
+    with redirect_stdout(captured):
+        exit_code = cli(["test requirement"])
+
+    assert exit_code == 0
+
+
+def test_cli_returns_nonzero_on_failure():
+    """The CLI should return 1 when the workflow fails."""
+    import vishwakarma.cli as cli_module
+    from vishwakarma.agents.base import AgentResult
+    from vishwakarma.agents.hanuman import HanumanAgent
+
+    class FailingDesign:
+        def run(self, task: str, context: dict) -> AgentResult:
+            return AgentResult(success=False, output="", error="failed")
+
+    original_brahma = cli_module.Brahma
+    try:
+        cli_module.Brahma = lambda **kw: original_brahma(
+            design_agent=FailingDesign(), coding_agent=HanumanAgent()
+        )
+        captured = StringIO()
+        with redirect_stdout(captured):
+            exit_code = cli(["test requirement"])
+    finally:
+        cli_module.Brahma = original_brahma
+
+    assert exit_code == 1
+
+
+def test_cli_no_arguments():
+    """The CLI with no arguments should raise SystemExit (argparse)."""
+    with pytest.raises(SystemExit):
+        main([])

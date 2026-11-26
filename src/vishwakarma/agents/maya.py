@@ -5,20 +5,20 @@ the abstract into the concrete. Here, Maya receives a requirement
 and returns a predefined implementation plan.
 """
 
-from .base import AgentBackend
+from .base import AgentResult
 
 
 class MayaAgent:
     """Maya — mock design agent.
 
     Receives a requirement string and returns a predefined implementation plan.
-    Implements the AgentBackend protocol via structural subtyping.
+    Satisfies the AgentBackend protocol via structural subtyping.
 
     Replace with a real design agent by injecting any object with a
-    `run(task: str, context: dict) -> str` method into Brahma.
+    `run(task: str, context: dict) -> AgentResult` method into Brahma.
     """
 
-    def run(self, task: str, context: dict) -> str:
+    def run(self, task: str, context: dict) -> AgentResult:
         """Transform a requirement into an implementation plan.
 
         Args:
@@ -26,9 +26,9 @@ class MayaAgent:
             context: The full workflow state as a dict.
 
         Returns:
-            A predefined implementation plan string.
+            AgentResult with success=True and the plan as output.
         """
-        return (
+        plan = (
             f"Implementation Plan\n"
             f"===================\n"
             f"Requirement: {task}\n\n"
@@ -38,3 +38,4 @@ class MayaAgent:
             f"4. Plan implementation steps\n"
             f"5. Identify testing strategy"
         )
+        return AgentResult(success=True, output=plan)

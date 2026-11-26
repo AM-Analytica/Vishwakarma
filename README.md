@@ -17,12 +17,18 @@ Three components form the foundation:
 ### Architecture
 
 ```
-START → [Maya] → [Hanuman] → END
+START → [Maya] → [conditional] → [Hanuman] → END
 ```
 
-- **AgentBackend protocol** — minimal Python Protocol (`run(task, context) -> str`). Any object with this method satisfies the protocol. Mocks can be swapped for real agents without touching the graph.
+If Maya fails, the conditional edge routes directly to END, skipping Hanuman.
+
+- **AgentBackend protocol** — minimal Python Protocol (`run(task, context) -> AgentResult`). Any object with this method satisfies the protocol. Mocks can be swapped for real agents without touching the graph.
+- **AgentResult** — structured return (`success: bool, output: str, error: str | None`). Conveys success or failure from agents to the orchestrator.
 - **Dependency injection** — Brahma receives `design_agent` and `coding_agent` at construction time. Node functions delegate to the injected agents.
-- **In-memory state** — `WorkflowState(TypedDict)` with `requirement`, `plan`, `implementation` fields.
+- **Conditional routing** — If Maya fails, Hanuman is never invoked. If Hanuman fails, the workflow ends with a failed status.
+- **In-memory state** — `WorkflowState(TypedDict)` with `requirement`, `plan`, `implementation`, `status`, `error`, `failed_agent` fields.
+- **Error handling** — Agent exceptions and unsuccessful AgentResults are caught by node functions and recorded in state. Error messages are sanitized (no credentials).
+- **Input validation** — Brahma validates agents at construction (TypeError) and requirements at invocation (ValueError). CLI returns exit code 1 on workflow failure.
 
 ### Installation
 
@@ -73,11 +79,25 @@ Vishwakarma/
 └── docs/
 ```
 
-## Out of Scope (Milestone 1)
+## Milestone 1.2 — Foundation Hardening
+
+Built on top of Milestone 1:
+
+- **AgentResult** dataclass — structured return replacing bare `str`. Carries `success`, `output`, `error`.
+- **WorkflowState** expanded — added `status` ("running"/"completed"/"failed"), `error`, `failed_agent` fields.
+- **Conditional routing** — if Maya fails, Hanuman is skipped. If Hanuman fails, workflow terminates with failed status.
+- **Error handling** — node functions catch exceptions and unsuccessful AgentResults, recording errors in state without exposing credentials.
+- **Input validation** — Brahma rejects invalid agents (TypeError) and invalid requirements (ValueError) at construction/invocation time.
+- **CLI exit codes** — returns 1 on workflow failure, 0 on success.
+- **Negative-path tests** — 33 tests covering happy path, agent failures, exceptions, input validation, and CLI exit codes.
+- **Git repository** — initialized with .gitignore, Milestone 1 baseline committed separately.
+- **Reproducibility** — narrowed requires-python to tested range, removed dead imports.
+
+## Out of Scope
 
 - ModelBackend / real LLM integration
 - Persistence (checkpointer, store)
-- Conditional routing
+- Timeout mechanism
 - APIs / external integrations
 - Real coding agents
 

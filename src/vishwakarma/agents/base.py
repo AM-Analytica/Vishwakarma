@@ -1,11 +1,31 @@
-"""Agent backend protocol for Vishwakarma.
+"""Agent backend protocol and result type for Vishwakarma.
 
-Defines the minimal AgentBackend protocol that all agents must satisfy.
-This protocol enables dependency injection — mock agents can be replaced
+Defines the minimal AgentBackend protocol and AgentResult dataclass.
+The protocol enables dependency injection — mock agents can be replaced
 with real implementations without changing the orchestration logic.
+AgentResult provides a structured return that conveys success or failure.
 """
 
+from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
+
+
+@dataclass
+class AgentResult:
+    """Result returned by an agent backend.
+
+    Attributes:
+        success: Whether the agent completed its task successfully.
+        output: The agent's output string (plan or implementation).
+            Empty string on failure.
+        error: Human-readable error message on failure, None on success.
+            Must not contain credentials or secrets — use a sanitized
+            message when wrapping exceptions from external services.
+    """
+
+    success: bool
+    output: str
+    error: str | None = None
 
 
 @runtime_checkable
@@ -16,14 +36,15 @@ class AgentBackend(Protocol):
     No inheritance required — structural subtyping (duck typing).
     """
 
-    def run(self, task: str, context: dict) -> str:
-        """Process a task and return a result string.
+    def run(self, task: str, context: dict) -> AgentResult:
+        """Process a task and return an AgentResult.
 
         Args:
             task: The input task (requirement for Maya, plan for Hanuman).
             context: Additional context from the workflow state.
 
         Returns:
-            A string result (plan for Maya, implementation for Hanuman).
+            An AgentResult with success/failure status, output, and
+            optional error message.
         """
         ...

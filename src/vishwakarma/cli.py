@@ -1,7 +1,6 @@
 """CLI entry point for Vishwakarma."""
 
 import argparse
-import sys
 
 from .agents.maya import MayaAgent
 from .agents.hanuman import HanumanAgent
@@ -32,16 +31,27 @@ def main(argv=None):
 
     print("=== Vishwakarma — Brahma Orchestration ===\n")
     print(f"Requirement:\n  {result['requirement']}\n")
-    print(f"Maya's Plan:\n{result['plan']}\n")
-    print(f"Hanuman's Implementation:\n{result['implementation']}\n")
+    print(f"Status: {result['status']}\n")
+    if result.get("plan"):
+        print(f"Maya's Plan:\n{result['plan']}\n")
+    if result.get("implementation"):
+        print(f"Hanuman's Implementation:\n{result['implementation']}\n")
+    if result.get("error"):
+        print(f"Error: {result['error']}\n")
     print("=== Workflow Complete ===")
 
     return result
 
 
-def cli():
-    """Console script entry point — calls main and exits cleanly."""
-    main()
+def cli(argv=None):
+    """Console script entry point — calls main and exits with status.
+
+    Args:
+        argv: Optional argument list. Defaults to sys.argv[1:].
+    """
+    result = main(argv)
+    if result.get("status") == "failed":
+        return 1
     return 0
 
 
