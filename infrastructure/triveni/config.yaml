@@ -1,0 +1,60 @@
+# Triveni — Central LLM Gateway Configuration
+# LiteLLM Proxy v1.108.17 (LTS, signed)
+#
+# This file defines named LLM profiles that agents use instead of
+# raw provider model identifiers. Changing the model or provider
+# behind a profile does not require changes to agent source code.
+#
+# Profile changes require a Triveni service restart.
+# See infrastructure/triveni/README.md for operational instructions.
+
+model_list:
+  # ── Architect ──────────────────────────────────────────────────
+  # Intended consumer: Maya (design agent)
+  - model_name: architect
+    litellm_params:
+      model: openrouter/z-ai/glm-5.2
+      api_base: https://openrouter.ai/api/v1
+      api_key: os.environ/OPENROUTER_API_KEY
+      max_tokens: 4096
+      timeout: 60
+      num_retries: 0
+      temperature: 0.7
+
+  # ── Coding ─────────────────────────────────────────────────────
+  # Intended consumer: Hanuman (coding agent, future)
+  - model_name: coding
+    litellm_params:
+      model: openrouter/z-ai/glm-5.2
+      api_base: https://openrouter.ai/api/v1
+      api_key: os.environ/OPENROUTER_API_KEY
+      max_tokens: 8192
+      timeout: 120
+      num_retries: 0
+      temperature: 0.3
+
+  # ── Economical ─────────────────────────────────────────────────
+  # Intended consumer: Future agents (lightweight tasks)
+  # INACTIVE — model and provider are placeholders.
+  # To activate, set model and api_key to a valid provider/model.
+  - model_name: economical
+    litellm_params:
+      model: openrouter/z-ai/glm-5.2
+      api_base: https://openrouter.ai/api/v1
+      api_key: os.environ/OPENROUTER_API_KEY
+      max_tokens: 2048
+      timeout: 60
+      num_retries: 0
+      temperature: 0.5
+
+litellm_settings:
+  # Drop unsupported params instead of raising — keeps agents simple
+  drop_params: true
+  # Disable all telemetry and callbacks by default
+  success_callback: []
+  failure_callback: []
+
+general_settings:
+  master_key: os.environ/TRIVENI_MASTER_KEY
+  # No database — in-memory only for this milestone
+  # No Redis, no PostgreSQL, no budget enforcement

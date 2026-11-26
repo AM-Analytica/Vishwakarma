@@ -1,0 +1,28 @@
+# Triveni — Docker Compose for local deployment
+# LiteLLM Proxy v1.108.17 (LTS, signed)
+#
+# Requires Docker Desktop (or Docker Engine + Compose) running.
+# See infrastructure/triveni/README.md for setup instructions.
+
+services:
+  triveni:
+    image: ghcr.io/berriai/litellm:v1.108.17
+    container_name: triveni
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      # Bind to localhost only — never expose to external networks
+      - "127.0.0.1:${TRIVENI_PORT:-4000}:4000"
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+    command:
+      - "--config"
+      - "/app/config.yaml"
+    healthcheck:
+      # Use the health endpoint — no paid inference required
+      test: ["CMD", "curl", "-f", "http://localhost:4000/health/readiness"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s

@@ -138,4 +138,29 @@ Replaced mock Maya with a real LLM-powered design agent while keeping Brahma and
 - Tool execution / conditional routing beyond Maya failure
 - Configuration frameworks (constructor params + env vars suffice)
 
-These will be addressed in future milestones.
+## Milestone 2.2 — Triveni: Central LLM Gateway
+
+Triveni is the centralized LLM gateway for Vishwakarma. It runs as an independent local service via Docker Compose, providing provider connectivity, named LLM profiles, centralized credentials, and basic observability.
+
+See [docs/architecture/triveni.md](docs/architecture/triveni.md) for full architecture documentation.
+
+- **LiteLLM Proxy v1.108.17** (LTS, signed) deployed via Docker Compose
+- **OpenRouter** configured as the initial provider
+- **Three profiles:** architect (Maya), coding (Hanuman), economical (future)
+- **Credentials:** centrally configured via `.env`, never in config.yaml or Git
+- **Localhost only:** port bound to `127.0.0.1`, no external access
+- **Authentication:** master key required for all API calls
+- **Mock workflows:** unchanged — no Docker or Triveni required for mock agents
+
+## Roadmap
+
+| Milestone | Status | Description |
+|-----------|--------|-------------|
+| 1 | ✅ Complete | Brahma, Maya, Hanuman — baseline |
+| 1.2 | ✅ Complete | Foundation hardening — error handling, validation, tests |
+| 2 | ✅ Complete | LLM-Powered Maya — OpenAI SDK + OpenRouter |
+| 2.1 | ✅ Complete | Live validation — end-to-end API call |
+| 2.2 | ✅ Complete | Triveni — central LLM gateway foundation |
+| 2.3 | Planned | Maya migration to Triveni and live validation |
+| 3 | Planned | LLM-powered Hanuman through Triveni |
+| 3.1 | Planned | End-to-end live validation |

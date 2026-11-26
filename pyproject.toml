@@ -16,6 +16,7 @@ vishwakarma = "vishwakarma.cli:cli"
 [dependency-groups]
 dev = [
     "pytest>=8.0",
+    "pyyaml>=6.0",
 ]
 
 [build-system]
