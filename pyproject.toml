@@ -8,6 +8,7 @@ dependencies = [
     "langgraph>=0.2.0",
     "langchain-core>=0.3.0",
     "openai>=2.0",
+    "litellm>=1.111.0",
 ]
 
 [project.scripts]

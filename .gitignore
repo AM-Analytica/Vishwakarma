@@ -10,3 +10,4 @@ build/
 # Triveni — never commit secrets
 infrastructure/triveni/.env
 infrastructure/triveni/*.log
+config/.env

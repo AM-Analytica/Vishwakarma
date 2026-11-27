@@ -35,17 +35,17 @@ model_list:
 
   # ── Economical ─────────────────────────────────────────────────
   # Intended consumer: Future agents (lightweight tasks)
-  # INACTIVE — model and provider are placeholders.
-  # To activate, set model and api_key to a valid provider/model.
-  - model_name: economical
-    litellm_params:
-      model: openrouter/z-ai/glm-5.2
-      api_base: https://openrouter.ai/api/v1
-      api_key: os.environ/OPENROUTER_API_KEY
-      max_tokens: 2048
-      timeout: 60
-      num_retries: 0
-      temperature: 0.5
+  # INACTIVE — remains disabled until explicitly configured.
+  # To activate, uncomment and set model and api_key to a valid provider/model.
+  # - model_name: economical
+  #   litellm_params:
+  #     model: openrouter/z-ai/glm-5.2
+  #     api_base: https://openrouter.ai/api/v1
+  #     api_key: os.environ/OPENROUTER_API_KEY
+  #     max_tokens: 2048
+  #     timeout: 60
+  #     num_retries: 0
+  #     temperature: 0.5
 
 litellm_settings:
   # Drop unsupported params instead of raising — keeps agents simple

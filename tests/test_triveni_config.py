@@ -68,17 +68,17 @@ class TestConfigYaml:
         config = _load_config()
         assert "model_list" in config
         assert isinstance(config["model_list"], list)
-        assert len(config["model_list"]) >= 3  # architect, coding, economical
+        assert len(config["model_list"]) >= 2  # architect, coding (economical commented out)
 
     def test_profile_names_exist(self):
-        """All three required profiles should be present."""
+        """Architect and coding profiles should be present."""
         config = _load_config()
         names = [entry["model_name"] for entry in config["model_list"]]
         assert "architect" in names
         assert "coding" in names
-        assert "economical" in names
+        # economical is commented out in the standalone config
 
-    @pytest.mark.parametrize("profile", ["architect", "coding", "economical"])
+    @pytest.mark.parametrize("profile", ["architect", "coding"])
     def test_profile_has_litellm_params(self, profile):
         """Each profile should have litellm_params with required fields."""
         config = _load_config()
@@ -120,14 +120,11 @@ class TestConfigYaml:
         assert params["timeout"] == 120
         assert params["num_retries"] == 0
 
-    def test_economical_profile_config(self):
-        """Economical profile should have the correct configuration."""
-        config = _load_config()
-        entry = next(e for e in config["model_list"] if e["model_name"] == "economical")
-        params = entry["litellm_params"]
-        assert params["max_tokens"] == 2048
-        assert params["timeout"] == 60
-        assert params["num_retries"] == 0
+    def test_economical_profile_commented_out(self):
+        """Economical profile should be commented out in the standalone config."""
+        content = (TRIVENI_DIR / "config.yaml").read_text()
+        # The economical profile should be commented out
+        assert "# - model_name: economical" in content or "# model_name: economical" in content
 
     def test_profiles_share_same_credential_reference(self):
         """Multiple profiles should reference the same env var for credentials."""
@@ -139,7 +136,7 @@ class TestConfigYaml:
                 f"Profile '{entry['model_name']}' api_key should reference env var"
             )
             keys.add(api_key)
-        # All three profiles should use the same credential reference
+        # All profiles should use the same credential reference
         assert len(keys) == 1, f"Expected all profiles to share one credential, got {keys}"
         assert "OPENROUTER_API_KEY" in next(iter(keys))
 

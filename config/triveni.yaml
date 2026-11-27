@@ -1,0 +1,47 @@
+# Triveni — Project-Level LLM Profile Configuration
+#
+# This file overrides the default profiles bundled in the Vishwakarma package.
+# To use this file, pass its path to ProfileRegistry:
+#
+#   from vishwakarma.triveni import ProfileRegistry
+#   registry = ProfileRegistry(config_path="config/triveni.yaml")
+#
+# Profile changes take effect on application restart (new ProfileRegistry).
+# Dynamic reload is not supported in this milestone.
+#
+# Do NOT put credentials in this file. Credentials are read from
+# environment variables referenced by 'credential_ref'.
+
+profiles:
+  architect:
+    enabled: true
+    model: openrouter/z-ai/glm-5.2
+    credential_ref: OPENROUTER_API_KEY
+    max_tokens: 4096
+    timeout: 60
+    retries: 0
+    temperature: 0.7
+
+  coding:
+    enabled: true
+    model: openrouter/z-ai/glm-5.2
+    credential_ref: OPENROUTER_API_KEY
+    max_tokens: 8192
+    timeout: 120
+    retries: 0
+    temperature: 0.3
+
+  economical:
+    enabled: false
+    model: openrouter/z-ai/glm-5.2
+    credential_ref: OPENROUTER_API_KEY
+    max_tokens: 2048
+    timeout: 60
+    retries: 0
+    temperature: 0.5
+
+agents:
+  maya:
+    profile: architect
+  hanuman:
+    profile: coding
