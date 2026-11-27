@@ -1,0 +1,169 @@
+# AGENTS.md — Vishwakarma
+
+> **Sankalp se srishti. Ideas to inception.**
+
+This file establishes project-wide instructions for Hermes and any future AI coding agents working on Vishwakarma. **Read this file before starting any Vishwakarma task.**
+
+## Project Overview
+
+Vishwakarma is a standalone AI agent orchestration harness built with Python and LangGraph. It orchestrates agents through a graph-based workflow with a clean separation between orchestration (Brahma), agents (Maya, Hanuman), and LLM infrastructure (Triveni).
+
+## Current Architecture
+
+```
+Vishwakarma Python Runtime
+├── Brahma (LangGraph orchestrator — sequential workflow)
+├── Agents (AgentBackend Protocol — Maya, Hanuman, future)
+└── Triveni (embedded LLM gateway — LiteLLM SDK)
+    ├── ProfileRegistry (YAML-based)
+    ├── CredentialResolver (env vars, lazy)
+    ├── UsageTracker (per-request)
+    └── LiteLLM SDK → OpenRouter / OpenAI / Anthropic / ...
+```
+
+- **Brahma** orchestrates workflow: Maya → [conditional] → Hanuman → END
+- **Maya** is the design agent (mock or LLM-powered via OpenRouter)
+- **Hanuman** is the coding agent (currently mock)
+- **Triveni** is the embedded LLM gateway (not an agent, not autonomous)
+
+## Component Responsibilities
+
+| Component | Role | What It Knows About |
+|-----------|------|---------------------|
+| Brahma | Workflow orchestration | Agent execution lifecycle, state, routing |
+| Maya | Design agent | Requirements → implementation plans |
+| Hanuman | Coding agent | Plans → implementation results |
+| Triveni | LLM gateway | Provider connectivity, profiles, credentials |
+| AgentBackend | Protocol interface | `run(task, context) → AgentResult` |
+| LLMGateway | Protocol interface | `complete(profile, messages) → LLMResponse` |
+
+## Repository Structure
+
+```
+Vishwakarma/
+├── src/vishwakarma/
+│   ├── agents/          # Maya, Hanuman, LLMMayaAgent, AgentBackend
+│   ├── triveni/         # Embedded LLM gateway (profiles, credentials, gateway)
+│   ├── prompts/         # System prompts (maya.md)
+│   ├── graph.py         # Brahma — orchestrator
+│   ├── state.py         # WorkflowState
+│   └── cli.py           # CLI (--maya mock|llm)
+├── config/triveni.yaml  # Project-level LLM profiles
+├── infrastructure/triveni/  # Optional standalone Docker deployment
+├── tests/               # pytest (149 tests)
+├── docs/architecture/   # Architecture docs + diagram
+├── conversations/       # Conversation logs
+├── decisions/           # Architecture decision records (ADRs)
+└── .github/             # CI workflows, PR templates
+```
+
+## Development Commands
+
+```bash
+# Install dependencies
+uv sync
+
+# Run tests (no Docker, no API keys needed)
+uv run pytest
+
+# Run CLI (mock mode — default)
+uv run vishwakarma "Build a calculator"
+
+# Run CLI (LLM mode — requires OPENROUTER_API_KEY)
+uv run vishwakarma --maya llm "Build a calculator"
+```
+
+## Dependency Management
+
+- **uv** is the package manager — use `uv add` / `uv sync`, not pip
+- All dependencies are pinned in `pyproject.toml` and locked in `uv.lock`
+- Python 3.12 (`.python-version`)
+- Dev dependencies (pytest, pyyaml) are in the `dev` group
+
+## Testing Requirements
+
+- **All tests must pass before any commit.** Run `uv run pytest` before committing.
+- **No paid LLM API calls in tests.** Mock all external calls.
+- **Integration tests require explicit opt-in:** `VISHWAKARMA_INTEGRATION_TEST=1`
+- Tests live in `tests/` and follow `test_*.py` naming convention
+- Every new component must have corresponding tests
+
+## Git Branching Strategy
+
+- **`main`** = reviewed and accepted project baselines. Never commit directly to main.
+- **Milestone branches:** `milestone/2.3-maya-triveni`, `milestone/3-hanuman-llm`
+- **Fix branches:** `fix/triveni-config-validation`
+- **Docs branches:** `docs/architecture-update`
+
+### Workflow per milestone:
+1. Verify working tree is clean
+2. `git fetch origin && git checkout main && git pull --ff-only`
+3. `git checkout -b milestone/X.Y-description`
+4. Implement, test, commit incrementally
+5. `git push -u origin milestone/X.Y-description`
+6. Run full regression suite
+7. Create PR (or prepare PR summary for owner)
+
+**Do not merge milestone branches into main without explicit owner approval.**
+
+## Commit Policy
+
+- Use conventional commit prefixes: `feat:`, `fix:`, `test:`, `docs:`, `chore:`
+- Commit messages: short imperative summary + blank line + detailed body
+- Example: `feat(triveni): add profile configuration validation`
+- **Inspect `git diff` and staged files before every commit.**
+- **Run `uv run pytest` before every commit.**
+- **Do not blindly `git add -A`.** Stage only relevant files.
+- **Do not create empty commits.**
+- **If tests fail, do not commit. Report the failure.**
+
+## Secret Management
+
+- **No credentials in source code, config files, logs, or documentation.**
+- Credentials are read exclusively from environment variables.
+- `.env` files are gitignored and never committed.
+- `.env.example` files contain only placeholder values (REPLACE-WITH-YOUR-...).
+- **Never print or log API key values.**
+- **Never paste credentials into conversations.**
+- If a secret is discovered in Git history, stop and report — do not push.
+
+## Pull Request Workflow
+
+1. Create PR from milestone branch to `main`
+2. Use the PR template (`.github/pull_request_template.md`)
+3. Hermes must **not** approve or merge its own PRs
+4. Owner reviews and approves
+5. Owner merges (or provides merge approval)
+6. Tag the merged baseline: `git tag -a milestone-X.Y.Z <commit>`
+
+## Architecture Decision Records
+
+- Record every significant architectural decision in `decisions/`
+- Format: `YYYY-MM-DD-NN-description.md`
+- Include: decision, rationale, implications, status
+- Do not rewrite historical decisions to conceal original choices
+
+## Milestone Acceptance
+
+- All acceptance criteria from the milestone specification must be met
+- All regression tests must pass
+- No secrets exposed
+- Documentation updated
+- Architecture diagram updated if architecture changed
+- Owner approval required before marking complete
+
+## Restrictions
+
+- **No destructive Git operations** without explicit approval: force push, history rewrite, branch deletion, tag deletion
+- **No paid LLM inference** without explicit owner approval
+- **No new agents, abstractions, or features** beyond the milestone scope
+- **No application architecture changes** in governance/documentation milestones
+- **Do not begin subsequent milestones** without explicit owner approval
+
+## Documentation Conventions
+
+- Conversation logs in `conversations/YYYY-MM-DD_N.md`
+- Decision records in `decisions/YYYY-MM-DD-NN-description.md`
+- Architecture docs in `docs/architecture/`
+- Architecture diagram: `docs/architecture/vishwakarma-architecture.html`
+- Update README.md roadmap table after each milestone
