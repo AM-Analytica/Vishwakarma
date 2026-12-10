@@ -47,4 +47,4 @@ jobs:
             | tar xz -C /usr/local/bin gitleaks
 
       - name: Scan for secrets
-        run: gitleaks detect --source . --no-banner --verbose
+        run: gitleaks detect --source . --config .gitleaks.toml --no-banner --verbose

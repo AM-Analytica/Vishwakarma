@@ -1,0 +1,21 @@
+# Gitleaks configuration — extends default rules with allowlist for test fixtures
+# https://github.com/gitleaks/gitleaks#configuration
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist for test fixture strings that resemble API keys but are mock data"
+
+# Test fixture strings used to verify error sanitization — not real secrets
+regexes = [
+  "sk-sec...2345",
+  "sk-secret-key-12345",
+  "sk-secret-12345",
+  "sk-test-key-12345",
+]
+
+# .env.example files contain placeholder values only
+paths = [
+  "\\.env\\.example$",
+]
