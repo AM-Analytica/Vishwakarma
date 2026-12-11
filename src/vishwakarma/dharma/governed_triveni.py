@@ -31,7 +31,7 @@ from .interfaces import (
 from ..triveni.interfaces import LLMGateway, LLMMessage, LLMResponse, LLMRequestContext
 from .evaluator import DharmaEvaluator
 from .audit import AuditLogger
-from .exceptions import AuditError, AuditPersistenceError
+from .exceptions import AuditError, AuditPersistenceError, DharmaError
 
 
 class GovernedTriveniGateway:
@@ -66,7 +66,6 @@ class GovernedTriveniGateway:
         self._budget_enforcer = budget_enforcer
         self._approval_validator = approval_validator
         self._lock = threading.Lock()
-        self._active_reservation: Optional[BudgetReservation] = None
 
     def complete(
         self,
@@ -88,6 +87,10 @@ class GovernedTriveniGateway:
         """
         policy_version = self._evaluator.policy.policy_version
 
+        # 1. Corrupted audit blocks all governed operations
+        if self._audit.is_corrupted:
+            raise DharmaError("Audit chain corrupted - governed operations blocked")
+
         # 1. Build authorization request
         auth_request = AuthorizationRequest(
             action="llm.inference",
@@ -106,8 +109,7 @@ class GovernedTriveniGateway:
         decision = self._evaluator.evaluate(auth_request, policy_context)
 
         if not decision.allowed:
-            self._audit_deny(auth_request, decision)
-            from .exceptions import DharmaError
+            self._safe_audit_deny(auth_request, decision)
             raise DharmaError(f"Authorization denied: {decision.reason_code}")
 
         # 3. Budget enforcement
@@ -123,66 +125,70 @@ class GovernedTriveniGateway:
                         estimated_max_tokens=agent_def.max_tokens_per_task or 0,
                         estimated_max_cost_microdollars=agent_def.max_cost_microdollars or 0,
                     )
-                    self._active_reservation = reservation
                 except Exception:
-                    self._audit_deny(auth_request, AuthorizationDecision.deny(
+                    self._safe_audit_deny(auth_request, AuthorizationDecision.deny(
                         reason_code="budget_reservation_error",
                         policy_version=policy_version,
                     ))
                     raise DharmaError("Budget reservation failed")
 
                 if reservation is None:
-                    self._audit_deny(auth_request, AuthorizationDecision.deny(
+                    self._safe_audit_deny(auth_request, AuthorizationDecision.deny(
                         reason_code="budget_insufficient",
                         policy_version=policy_version,
                     ))
                     raise DharmaError("Budget insufficient")
 
-        # 4. Call gateway
+        # 4. MANDATORY pre-invocation audit (fail-closed)
+        # The authorization intent must be durably recorded BEFORE
+        # the provider is invoked. If this fails, provider is NOT called.
+        try:
+            self._audit.create_and_log(
+                agent_id=self._agent_id,
+                action=auth_request.action,
+                decision="allow",
+                decision_reason=decision.reason_code,
+                action_target=f"profile={profile}",
+                policy_version=decision.policy_version,
+                matched_rule=decision.matched_rule,
+                task_id=self._task_id,
+            )
+        except (AuditPersistenceError, AuditError):
+            # MANDATORY: audit failed - do NOT invoke the provider
+            if reservation and self._budget_enforcer:
+                self._safe_cancel_reservation(reservation)
+            raise DharmaError("Pre-invocation audit failed - provider not called")
+
+        # 5. Invoke provider
         try:
             response = self._gateway.complete(profile, messages, context)
         except Exception as e:
-            # Clean up budget reservation on gateway failure
+            # Provider failed - reconcile budget conservatively
+            # Do NOT assume zero cost - provider may have incurred cost
             if reservation and self._budget_enforcer:
-                try:
-                    self._budget_enforcer.reconcile(reservation, 0, 0)
-                except Exception:
-                    pass  # Best-effort cleanup
-            self._active_reservation = None
-            self._audit_error(auth_request, str(type(e).__name__))
+                self._safe_reconcile_conservative(reservation)
+            self._safe_audit_error(auth_request, type(e).__name__)
             raise
 
-        # 5. Reconcile budget
+        # 6. Reconcile budget with actual usage
         if reservation and self._budget_enforcer:
             actual_tokens = response.total_tokens or 0
-            actual_cost = response.estimated_cost or 0
-            # Convert cost to microdollars if it's in dollars
-            if isinstance(actual_cost, float):
-                actual_cost = int(actual_cost * 1_000_000)
+            actual_cost = self._extract_cost_microdollars(response)
             try:
                 self._budget_enforcer.reconcile(reservation, actual_tokens, actual_cost)
             except Exception:
-                pass  # Best-effort
-            self._active_reservation = None
+                pass  # Conservative: retain reservation
 
-        # 6. Audit
-        self._audit_allow(auth_request, decision, response)
-
-        return response
-
-    def _audit_allow(self, request: AuthorizationRequest, decision: AuthorizationDecision,
-                     response: LLMResponse) -> None:
-        """Write an ALLOW audit event."""
+        # 7. MANDATORY post-invocation audit (fail-closed)
         try:
             self._audit.create_and_log(
-                agent_id=request.agent_id,
-                action=request.action,
-                decision="allow",
-                decision_reason=decision.reason_code,
-                action_target=f"profile={request.profile}",
+                agent_id=self._agent_id,
+                action=auth_request.action,
+                decision="executed",
+                decision_reason="provider_completed",
+                action_target=f"profile={profile}",
                 policy_version=decision.policy_version,
-                matched_rule=decision.matched_rule,
-                task_id=request.task_id,
+                task_id=self._task_id,
                 budget_before={
                     "input_tokens": response.input_tokens,
                     "output_tokens": response.output_tokens,
@@ -191,9 +197,47 @@ class GovernedTriveniGateway:
                 },
             )
         except (AuditPersistenceError, AuditError):
-            pass  # Best-effort — don't fail the LLM call
+            # Post-invocation audit failed - provider was called but
+            # outcome cannot be recorded. Security violation.
+            raise DharmaError(
+                "Post-invocation audit failed - outcome not recorded. "
+                "Provider call succeeded but result is not auditable."
+            )
 
-    def _audit_deny(self, request: AuthorizationRequest, decision: AuthorizationDecision) -> None:
+        return response
+
+    def _extract_cost_microdollars(self, response: LLMResponse) -> int:
+        cost = response.estimated_cost
+        if cost is None:
+            return 0
+        if isinstance(cost, float):
+            return int(cost * 1_000_000)
+        return int(cost)
+
+    def _safe_cancel_reservation(self, reservation: BudgetReservation) -> None:
+        if self._budget_enforcer:
+            try:
+                self._budget_enforcer.reconcile(reservation, 0, 0)
+            except Exception:
+                pass
+
+    def _safe_reconcile_conservative(self, reservation: BudgetReservation) -> None:
+        """Reconcile conservatively after provider failure.
+
+        Do NOT assume zero cost - charge the full reserved amount
+        to prevent overspending when actual cost is unknown.
+        """
+        if self._budget_enforcer:
+            try:
+                self._budget_enforcer.reconcile(
+                    reservation,
+                    reservation.reserved_tokens,
+                    reservation.reserved_cost_microdollars,
+                )
+            except Exception:
+                pass
+
+    def _safe_audit_deny(self, request: AuthorizationRequest, decision: AuthorizationDecision) -> None:
         """Write a DENY audit event."""
         try:
             self._audit.create_and_log(
@@ -208,7 +252,7 @@ class GovernedTriveniGateway:
         except (AuditPersistenceError, AuditError):
             pass
 
-    def _audit_error(self, request: AuthorizationRequest, error_type: str) -> None:
+    def _safe_audit_error(self, request: AuthorizationRequest, error_type: str) -> None:
         """Write an error audit event."""
         try:
             self._audit.create_and_log(
