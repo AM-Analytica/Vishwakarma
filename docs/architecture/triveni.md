@@ -2,9 +2,29 @@
 
 ## What Triveni Is
 
-Triveni is the centralized LLM gateway for the Vishwakarma agent orchestration harness. It provides a single, configured endpoint through which all Vishwakarma agents access LLM inference. Triveni is an infrastructure service — not an autonomous agent, and not a participant in Brahma's execution lifecycle.
+Triveni is the centralized LLM gateway for Vishwakarma. It provides a single, configured endpoint through which all Vishwakarma agents access LLM inference. Triveni is an infrastructure service — not an autonomous agent, and not a participant in Brahma's execution lifecycle.
 
-Triveni is implemented as a [LiteLLM Proxy](https://docs.litellm.ai/docs/proxy/quickstart) instance deployed locally via Docker Compose.
+## Current Architecture (Implemented)
+
+Triveni is currently implemented as an **embedded gateway** (`EmbeddedTriveni`) using the LiteLLM Python SDK. It runs within the Vishwakarma Python process — no Docker container or separate HTTP service is required for native Python agents (Maya).
+
+A standalone Docker Compose deployment (`infrastructure/triveni/`) using LiteLLM Proxy is also available for deployments that prefer an external service.
+
+## Planned HTTP Interface (Research Only — Not Implemented)
+
+Research (Milestone 3.2) has identified a need for an HTTP interface to support external coding engines (e.g., Codex CLI). The proposed architecture is a lightweight FastAPI adapter that transparently proxies Responses API requests to OpenRouter while reusing existing Triveni components (`ProfileRegistry`, `CredentialResolver`).
+
+**This is research only.** The FastAPI adapter has not been implemented and is not approved for production. See `docs/2026-11-30-milestone-3.2-triveni-research-revised.md` for details.
+
+Both interfaces (embedded Python + HTTP) will eventually share:
+- Model profiles (`ProfileRegistry`)
+- Credential resolution (`CredentialResolver`)
+- Provider restrictions
+- Usage accounting
+- Authorization
+- Budget controls
+- Audit logging
+- Dharma policies
 
 ## Why Triveni Exists
 

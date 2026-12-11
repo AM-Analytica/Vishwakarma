@@ -72,29 +72,38 @@ Vishwakarma/
 ├── pyproject.toml
 ├── README.md
 ├── .python-version
+├── .gitleaks.toml           # Secret scanning config
 ├── src/
 │   └── vishwakarma/
 │       ├── __init__.py
 │       ├── cli.py              # CLI entry point (--maya mock|llm)
 │       ├── graph.py            # Brahma — the orchestrator
 │       ├── state.py            # WorkflowState schema
+│       ├── workspace.py        # WorktreeManager — Git worktree isolation
 │       ├── prompts/
 │       │   └── maya.md         # Maya system prompt
-│       └── agents/
+│       ├── agents/
+│       │   ├── __init__.py
+│       │   ├── base.py         # AgentBackend protocol + AgentResult
+│       │   ├── maya.py         # Maya — mock design agent
+│       │   ├── llm_maya.py     # Maya — LLM-powered design agent
+│       │   └── hanuman.py      # Hanuman — mock coding agent
+│       └── triveni/            # Central LLM gateway
 │           ├── __init__.py
-│           ├── base.py         # AgentBackend protocol + AgentResult
-│           ├── maya.py         # Maya — mock design agent
-│           ├── llm_maya.py     # Maya — LLM-powered design agent
-│           └── hanuman.py      # Hanuman — mock coding agent
-├── tests/
-│   ├── test_graph.py
-│   ├── test_maya.py
-│   ├── test_llm_maya.py
-│   ├── test_hanuman.py
-│   └── test_cli.py
-├── conversations/
-├── decisions/
-└── docs/
+│           ├── interfaces.py   # LLMGateway protocol
+│           ├── gateway.py      # EmbeddedTriveni — LiteLLM SDK
+│           ├── profiles.py     # ProfileRegistry — YAML profiles
+│           ├── credentials.py  # CredentialResolver — env vars
+│           ├── usage.py        # UsageTracker — per-request tracking
+│           ├── exceptions.py   # Typed exception hierarchy
+│           └── default_profiles.yaml
+├── config/triveni.yaml        # Project-level LLM profiles
+├── infrastructure/triveni/    # Optional Docker deployment
+├── tests/                     # 189 tests (188 pass, 1 skip)
+├── .github/                   # CI workflow, PR template
+├── conversations/             # Conversation logs
+├── decisions/                 # Architecture Decision Records
+└── docs/                      # Architecture docs, research
 ```
 
 ## Milestone 1.2 — Foundation Hardening
@@ -161,6 +170,19 @@ See [docs/architecture/triveni.md](docs/architecture/triveni.md) for full archit
 | 2 | ✅ Complete | LLM-Powered Maya — OpenAI SDK + OpenRouter |
 | 2.1 | ✅ Complete | Live validation — end-to-end API call |
 | 2.2 | ✅ Complete | Triveni — central LLM gateway foundation |
+| 2.2.1 | ✅ Complete | Embedded Triveni — LLM gateway refactoring |
+| 2.2.2 | ✅ Complete | GitHub integration and development governance |
 | 2.3 | Planned | Maya migration to Triveni and live validation |
-| 3 | Planned | LLM-powered Hanuman through Triveni |
-| 3.1 | Planned | End-to-end live validation |
+| 3.0 | 🔬 Research | Hanuman architecture research |
+| 3.1 | ⚠️ PR Open | Workspace management and hardening (PR #1) |
+| 3.2 | 🔬 Research | Revised Triveni external client research (provisionally accepted) |
+| 4.0 | Planned | Dharma architecture and threat assessment |
+| 4.1 | Planned | Dharma Core and foundational audit logging |
+| 4.2 | Planned | Agent and tool authorization |
+| 4.3 | Planned | Secure execution isolation |
+| — | Planned | Triveni HTTP interface implementation |
+| — | Planned | Functional Hanuman implementation |
+| — | Planned | Remaining Dharma capabilities and security hardening |
+| — | Future | Persistent knowledge, mobile connectivity |
+
+**Status legend:** ✅ Complete (merged to main) · ⚠️ PR Open (functionally accepted, awaiting merge) · 🔬 Research (research only, not implementation) · Planned (not started)
