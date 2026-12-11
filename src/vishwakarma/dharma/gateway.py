@@ -146,7 +146,13 @@ class DharmaGateway:
             # 3b. Budget prerequisite
             if decision.allowed:
                 agent_def = self._evaluator.policy.agents.get(request.agent_id)
-                if agent_def and agent_def.max_tokens_per_task is not None:
+                has_budget = (
+                    agent_def is not None and (
+                        agent_def.max_tokens_per_task is not None
+                        or agent_def.max_cost_microdollars is not None
+                    )
+                )
+                if has_budget:
                     if self._budget_enforcer is None:
                         decision = AuthorizationDecision.deny(
                             reason_code="budget_enforcer_unavailable",
@@ -157,7 +163,7 @@ class DharmaGateway:
                         reservation = self._budget_enforcer.reserve(
                             agent_id=request.agent_id,
                             task_id=request.task_id or "",
-                            estimated_max_tokens=agent_def.max_tokens_per_task,
+                            estimated_max_tokens=agent_def.max_tokens_per_task or 0,
                             estimated_max_cost_microdollars=agent_def.max_cost_microdollars or 0,
                         )
                         if reservation is None:

@@ -199,17 +199,13 @@ class DharmaEvaluator:
         # (M4.1: interface only — no runtime budget enforcement)
 
         # Step 11: Required trusted approval evidence
-        if action_def.requires_approval:
-            ev = request.approval_evidence
-            if ev is None:
-                raise _deny("approval_required")
-            if not ev.is_valid():
-                raise _deny("approval_invalid")
-            if ev.action != request.action:
-                raise _deny("approval_scope_mismatch", "action")
-            # Check operation digest
-            if ev.operation_digest != request.canonical_digest():
-                raise _deny("approval_digest_mismatch")
+        # NOTE: The evaluator does NOT check approval evidence.
+        # Approval validation is the gateway's responsibility
+        # (enforcement point, not decision point). The evaluator
+        # only checks policy allow/deny rules. The gateway enforces
+        # mandatory prerequisites after the evaluator returns ALLOW.
+        # This keeps the evaluator side-effect-free and delegates
+        # trusted validation to the enforcement layer.
 
         # Step 12: Deterministic authorization decision — ALLOW
         # (Control flow reaches here → allow)

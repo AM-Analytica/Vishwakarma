@@ -58,12 +58,18 @@ def _try_acquire_lock(lock_path: str) -> bool:
 
 
 def _try_acquire_lock_posix(lock_path: str) -> bool:
-    """Acquire lock on POSIX using fcntl.flock."""
+    """Acquire lock on POSIX using fcntl.flock.
+
+    If fcntl is unavailable (non-POSIX platform), this function
+    returns False — fail-closed. Unsupported platforms must not
+    silently grant lock acquisition.
+    """
     try:
         import fcntl
     except ImportError:
-        # No fcntl — cannot enforce cross-process locking
-        return True
+        # No fcntl — cannot enforce cross-process locking.
+        # Fail closed: do NOT silently grant ownership.
+        return False
 
     try:
         fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o644)
@@ -85,18 +91,60 @@ def _try_acquire_lock_posix(lock_path: str) -> bool:
 
 
 def _try_acquire_lock_windows(lock_path: str) -> bool:
-    """Acquire lock on Windows using a PID-based lock file.
+    """Acquire lock on Windows using msvcrt.locking (native OS-managed).
 
-    Windows doesn't have fcntl.flock. We use a PID file approach:
-    1. Try to create the file exclusively.
-    2. If it exists, check if the PID is alive.
-    3. If stale, reclaim.
+    Uses msvcrt.locking with LK_NBLCK (non-blocking exclusive lock).
+    This is the Windows equivalent of fcntl.flock — it's an OS-managed
+    lock that is automatically released when the process exits, even
+    on abnormal termination.
+
+    If msvcrt.locking is unavailable or fails, falls back to a
+    PID-based approach. If the PID-based approach also cannot
+    reliably determine ownership, returns False (fail-closed).
+
+    Strategy:
+        1. Create/open the lock file.
+        2. Try msvcrt.locking(LK_NBLCK) — non-blocking exclusive.
+        3. If lock acquired, write PID and keep fd open.
+        4. If lock denied, another live process holds it → False.
+        5. If msvcrt unavailable, use PID-based fallback (O_EXCL).
+        6. If PID-based fallback cannot determine ownership → False.
+    """
+    try:
+        import msvcrt
+        LOCK_EXCLUSIVE = msvcrt.LK_NBLCK
+
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o644)
+        try:
+            msvcrt.locking(fd, LOCK_EXCLUSIVE, 1)
+            # Lock acquired — write PID and keep fd open
+            os.ftruncate(fd, 0)
+            os.write(fd, f"{os.getpid()}\n".encode("utf-8"))
+            os.fsync(fd)
+            _lock_fds[lock_path] = fd
+            return True
+        except OSError:
+            # Lock denied — another process holds it
+            os.close(fd)
+            return False
+    except (ImportError, AttributeError, OSError):
+        # msvcrt not available — try PID-based fallback
+        return _try_acquire_lock_windows_pid_fallback(lock_path)
+
+
+def _try_acquire_lock_windows_pid_fallback(lock_path: str) -> bool:
+    """PID-based fallback for Windows when msvcrt.locking is unavailable.
+
+    Uses O_CREAT|O_EXCL for exclusive file creation. If the file
+    exists, checks if the owner PID is alive. If the owner is dead,
+    reclaims the lock. If the owner is alive or ownership cannot
+    be determined, returns False (fail-closed).
     """
     try:
         fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o644)
         os.write(fd, f"{os.getpid()}\n".encode("utf-8"))
         os.fsync(fd)
-        _lock_fds[lock_path] = fd  # Keep open
+        _lock_fds[lock_path] = fd
         return True
     except FileExistsError:
         # Check if the owner is still alive
@@ -104,7 +152,6 @@ def _try_acquire_lock_windows(lock_path: str) -> bool:
             with open(lock_path, "r") as f:
                 pid_str = f.read().strip()
             pid = int(pid_str)
-            # On Windows, check if process exists
             import ctypes
             kernel32 = ctypes.windll.kernel32
             PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -120,7 +167,10 @@ def _try_acquire_lock_windows(lock_path: str) -> bool:
             _lock_fds[lock_path] = fd
             return True
         except (ValueError, OSError, ImportError, AttributeError):
-            return False  # Cannot determine — fail closed
+            # Cannot determine ownership — fail closed
+            return False
+    except OSError:
+        return False
 
 
 def _release_lock(lock_path: str) -> None:
@@ -403,6 +453,7 @@ class AuditLogger:
         self._sequence = 0
         self._previous_hash = "0" * 64
         self._corrupted = False
+        self._released = False
         self._redact_patterns = redact_patterns or _REDACT_PATTERNS
 
         # Ensure parent directory exists
@@ -428,7 +479,9 @@ class AuditLogger:
         """Release the exclusive lock and close resources.
 
         Safe to call multiple times. Called automatically on __del__.
+        After release, the logger cannot write new events.
         """
+        self._released = True
         _release_lock(self._lock_path)
 
     def _load_existing(self) -> None:
@@ -508,6 +561,8 @@ class AuditLogger:
         """
         if self._corrupted:
             raise AuditError("Audit chain is corrupted. Manual intervention required.")
+        if self._released:
+            raise AuditPersistenceError("Audit logger has been released. Cannot write new events.")
 
         with self._lock:
             try:
@@ -557,6 +612,8 @@ class AuditLogger:
         """
         if self._corrupted:
             raise AuditError("Audit chain is corrupted. Manual intervention required.")
+        if self._released:
+            raise AuditPersistenceError("Audit logger has been released. Cannot write new events.")
 
         # Redact credentials BEFORE creating the event (so hash is computed on redacted data)
         action_target = redact(action_target) if action_target else action_target
