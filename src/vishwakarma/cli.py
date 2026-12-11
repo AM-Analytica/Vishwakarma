@@ -32,16 +32,40 @@ def main(argv=None):
         choices=["mock", "llm", "triveni"],
         default="mock",
         help="Maya design agent backend: mock (default), llm (legacy direct-provider, "
-             "requires OPENROUTER_API_KEY), or triveni (gateway-routed, requires Triveni "
-             "profile configuration).",
+             "deprecated, requires --dev-mode), or triveni (governed, default for "
+             "LLM-backed execution).",
+    )
+    parser.add_argument(
+        "--dev-mode",
+        action="store_true",
+        default=False,
+        help="Enable development mode (required for --maya llm legacy direct-provider).",
+    )
+    parser.add_argument(
+        "--governed",
+        action="store_true",
+        default=False,
+        help="Enable governed execution with Dharma enforcement.",
     )
     args = parser.parse_args(argv)
+
+    if args.maya == "llm" and not args.dev_mode:
+        print("ERROR: --maya llm requires --dev-mode (legacy direct-provider bypass)")
+        print("Use --maya triveni for governed LLM inference or --maya mock for development.")
+        return {
+            "requirement": args.requirement,
+            "status": "failed",
+            "error": "Legacy direct-provider mode requires --dev-mode",
+            "plan": "",
+            "implementation": "",
+            "failed_agent": "cli",
+        }
 
     if args.maya == "triveni":
         registry = ProfileRegistry()
         triveni = EmbeddedTriveni(profile_registry=registry)
         design_agent = TriveniMayaAgent(gateway=triveni, profile="architect")
-    elif args.maya == "llm":
+    elif args.maya == "llm" and args.dev_mode:
         design_agent = LLMMayaAgent()
     else:
         design_agent = MayaAgent()
