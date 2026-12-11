@@ -172,11 +172,11 @@ See [docs/architecture/triveni.md](docs/architecture/triveni.md) for full archit
 | 2.2 | ✅ Complete | Triveni — central LLM gateway foundation |
 | 2.2.1 | ✅ Complete | Embedded Triveni — LLM gateway refactoring |
 | 2.2.2 | ✅ Complete | GitHub integration and development governance |
-| 2.3 | ⚠️ PR Open | Maya migration to Triveni — gateway-routed inference |
+| 2.3 | ✅ Complete | Maya migration to Triveni — gateway-routed inference |
 | 3.0 | 🔬 Research | Hanuman architecture research |
 | 3.1 | ✅ Complete | Workspace management and hardening |
 | 3.2 | 🔬 Research | Revised Triveni external client research (provisionally accepted) |
-| 4.0 | Planned | Dharma architecture and threat assessment |
+| 4.0 | 🔬 Research | Dharma architecture and threat assessment |
 | 4.1 | Planned | Dharma Core and foundational audit logging |
 | 4.2 | Planned | Agent and tool authorization |
 | 4.3 | Planned | Secure execution isolation |
