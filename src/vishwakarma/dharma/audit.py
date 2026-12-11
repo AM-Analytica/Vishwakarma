@@ -98,17 +98,22 @@ def _try_acquire_lock_windows(lock_path: str) -> bool:
     lock that is automatically released when the process exits, even
     on abnormal termination.
 
-    If msvcrt.locking is unavailable or fails, falls back to a
-    PID-based approach. If the PID-based approach also cannot
-    reliably determine ownership, returns False (fail-closed).
+    If msvcrt.locking is unavailable (ImportError), falls back to a
+    PID-based approach (O_EXCL). If msvcrt.locking is available but
+    reports contention or any unexpected error, returns False
+    immediately — does NOT fall back to PID-based locking, because
+    mixing OS-managed and PID-based locking could allow two writers
+    to both believe they hold the lock.
+
+    If the PID-based fallback also cannot reliably determine
+    ownership, returns False (fail-closed).
 
     Strategy:
-        1. Create/open the lock file.
-        2. Try msvcrt.locking(LK_NBLCK) — non-blocking exclusive.
-        3. If lock acquired, write PID and keep fd open.
-        4. If lock denied, another live process holds it → False.
-        5. If msvcrt unavailable, use PID-based fallback (O_EXCL).
-        6. If PID-based fallback cannot determine ownership → False.
+        1. If msvcrt unavailable → PID-based fallback (O_EXCL).
+        2. Create/open the lock file.
+        3. Try msvcrt.locking(LK_NBLCK) — non-blocking exclusive.
+        4. If lock acquired, write PID and keep fd open.
+        5. If lock denied or any error → False (do NOT fall back).
     """
     try:
         import msvcrt
@@ -124,11 +129,15 @@ def _try_acquire_lock_windows(lock_path: str) -> bool:
             _lock_fds[lock_path] = fd
             return True
         except OSError:
-            # Lock denied — another process holds it
+            # Lock denied or error — another process holds it or
+            # an unexpected error occurred. Do NOT fall back to
+            # PID-based locking — fail closed immediately.
             os.close(fd)
             return False
-    except (ImportError, AttributeError, OSError):
-        # msvcrt not available — try PID-based fallback
+    except (ImportError, AttributeError):
+        # msvcrt module not available — use PID-based fallback.
+        # This path is only for platforms where msvcrt doesn't exist,
+        # not for locking failures.
         return _try_acquire_lock_windows_pid_fallback(lock_path)
 
 
