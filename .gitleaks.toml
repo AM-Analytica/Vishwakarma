@@ -26,6 +26,7 @@ regexes = [
   "sk-secret",
   "sk-key",
   "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+  "eyJtoken123",
 ]
 
 # .env.example files contain placeholder values only
