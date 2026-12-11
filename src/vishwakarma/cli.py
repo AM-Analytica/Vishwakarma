@@ -4,8 +4,10 @@ import argparse
 
 from .agents.maya import MayaAgent
 from .agents.llm_maya import LLMMayaAgent
+from .agents.triveni_maya import TriveniMayaAgent
 from .agents.hanuman import HanumanAgent
 from .graph import Brahma
+from .triveni import EmbeddedTriveni, ProfileRegistry
 
 
 def main(argv=None):
@@ -27,13 +29,19 @@ def main(argv=None):
     )
     parser.add_argument(
         "--maya",
-        choices=["mock", "llm"],
+        choices=["mock", "llm", "triveni"],
         default="mock",
-        help="Maya design agent backend: mock (default) or llm (requires OPENROUTER_API_KEY).",
+        help="Maya design agent backend: mock (default), llm (legacy direct-provider, "
+             "requires OPENROUTER_API_KEY), or triveni (gateway-routed, requires Triveni "
+             "profile configuration).",
     )
     args = parser.parse_args(argv)
 
-    if args.maya == "llm":
+    if args.maya == "triveni":
+        registry = ProfileRegistry()
+        triveni = EmbeddedTriveni(profile_registry=registry)
+        design_agent = TriveniMayaAgent(gateway=triveni, profile="architect")
+    elif args.maya == "llm":
         design_agent = LLMMayaAgent()
     else:
         design_agent = MayaAgent()
@@ -51,11 +59,18 @@ def main(argv=None):
         print(f"Error: {result['error']}\n")
     usage = getattr(design_agent, "last_usage", None)
     if usage:
-        print(
-            f"Token usage: {usage['prompt_tokens']} input, "
-            f"{usage['completion_tokens']} output, "
-            f"{usage['total_tokens']} total\n"
-        )
+        if isinstance(usage, dict):
+            print(
+                f"Token usage: {usage['prompt_tokens']} input, "
+                f"{usage['completion_tokens']} output, "
+                f"{usage['total_tokens']} total\n"
+            )
+        elif hasattr(usage, "total_tokens"):
+            print(
+                f"Token usage: {usage.input_tokens} input, "
+                f"{usage.output_tokens} output, "
+                f"{usage.total_tokens} total\n"
+            )
     print("=== Workflow Complete ===")
 
     return result
