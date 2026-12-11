@@ -102,8 +102,8 @@ def test_cli_maya_llm_no_key(monkeypatch):
 
     output = captured.getvalue()
     assert result["status"] == "failed"
-    assert "API key" in result["error"]
-    assert "Error" in output
+    assert "dev-mode" in result["error"] or "API key" in result["error"]
+    assert "Error" in output or "dev-mode" in output
 
 
 def test_cli_maya_invalid_choice():

@@ -66,6 +66,10 @@ from .loader import PolicyLoader
 from .evaluator import DharmaEvaluator
 from .audit import AuditLogger, AuditEvent, AuditVerifier
 from .gateway import DharmaGateway
+from .identity import AgentIdentity, TaskIdentity, RepositoryIdentity, IdentityRegistry
+from .capability import Capability, CapabilityIssuer
+from .approval import ApprovalManager, ApprovalRequest
+from .governed_triveni import GovernedTriveniGateway
 
 __all__ = [
     # Interfaces
@@ -98,11 +102,21 @@ __all__ = [
     "AuditPersistenceError",
     "BudgetError",
     "ApprovalError",
-    # Implementation
+    # M4.1 Implementation
     "PolicyLoader",
     "DharmaEvaluator",
     "AuditLogger",
     "AuditEvent",
     "AuditVerifier",
     "DharmaGateway",
+    # M4.2 Implementation
+    "AgentIdentity",
+    "TaskIdentity",
+    "RepositoryIdentity",
+    "IdentityRegistry",
+    "Capability",
+    "CapabilityIssuer",
+    "ApprovalManager",
+    "ApprovalRequest",
+    "GovernedTriveniGateway",
 ]
