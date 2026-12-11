@@ -13,6 +13,8 @@ regexes = [
   "sk-secret-key-12345",
   "sk-secret-12345",
   "sk-test-key-12345",
+  "sk-or-v1-abc123secretkey",
+  "sk-or-v1-abc123secretkey1234",
 ]
 
 # .env.example files contain placeholder values only
