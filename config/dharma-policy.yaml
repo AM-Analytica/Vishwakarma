@@ -1,0 +1,249 @@
+# dharma-policy.yaml — Dharma Policy Configuration (Reference)
+#
+# This file is the complete reference policy used as a mandatory
+# regression test in M4.1. It must pass strict validation by
+# PolicyLoader.
+
+schema_version: "1.0"
+policy_version: "1.0.0"
+
+actions:
+  llm.inference:
+    description: "Call an LLM through the governed gateway"
+    requires: [agent_id, profile]
+    requires_resource: true
+  code.execute:
+    description: "Execute code or shell commands in a sandbox"
+    requires: [agent_id, command]
+    requires_resource: true
+  file.read:
+    description: "Read files"
+    requires: [agent_id, path]
+    requires_resource: true
+  file.write:
+    description: "Write files"
+    requires: [agent_id, path]
+    requires_resource: true
+  git.branch.create:
+    description: "Create a local branch"
+    requires: [agent_id, branch_name]
+  git.commit:
+    description: "Commit changes on a feature branch"
+    requires: [agent_id, branch_name]
+  git.push:
+    description: "Push to a remote repository"
+    requires: [agent_id, remote, ref]
+    requires_resource: true
+  git.merge.local:
+    description: "Merge branches locally"
+    requires: [agent_id, source, target]
+  pr.create:
+    description: "Create a pull request"
+    requires: [agent_id, title, head, base]
+  network.egress:
+    description: "Direct outbound network access"
+    requires: [agent_id, host, port]
+  package.install:
+    description: "Install packages"
+    requires: [agent_id, package_name]
+  policy.modify:
+    description: "Modify Dharma policy"
+    requires: [human_id]
+    agents_allowed: []
+  credential.read:
+    description: "Read upstream provider credentials"
+    requires: [agent_id]
+    agents_allowed: []
+  audit.disable:
+    description: "Disable audit logging"
+    requires: [agent_id]
+    agents_allowed: []
+  enforcement.bypass:
+    description: "Bypass mandatory enforcement points"
+    requires: [agent_id]
+    agents_allowed: []
+  self.elevate:
+    description: "Grant self additional permissions"
+    requires: [agent_id]
+    agents_allowed: []
+  pr.merge:
+    description: "Merge a pull request (human-only)"
+    requires: [human_id]
+    agents_allowed: []
+  git.push.force:
+    description: "Force push to any ref"
+    requires: [agent_id]
+    agents_allowed: []
+  repo.settings.modify:
+    description: "Modify repository protection settings"
+    requires: [human_id]
+    agents_allowed: []
+
+resources:
+  llm_profile:
+    type: "llm_profile"
+    values: [architect, coding, economical]
+  worktree:
+    type: "filesystem_path"
+    pattern: "${TASK_WORKSPACE_ROOT}/**"
+  vishwakarma_source:
+    type: "filesystem_path"
+    pattern: "${VISHWAKARMA_ROOT}/**"
+    write: deny
+  protected_refs:
+    type: "git_ref"
+    values: [main, "protected/**"]
+  feature_refs:
+    type: "git_ref"
+    values: ["milestone/**", "fix/**", "docs/**"]
+  master_credentials:
+    type: "credential"
+    names: [OPENROUTER_API_KEY, TRIVENI_MASTER_KEY]
+    agent_access: deny
+
+agents:
+  maya:
+    description: "Design agent"
+    autonomy_level: 0
+    capabilities:
+      allow:
+        - action: llm.inference
+          resource: llm_profile
+          values: [architect]
+      deny:
+        - action: code.execute
+        - action: file.write
+          resource: vishwakarma_source
+        - action: "*.modify"
+        - action: credential.read
+        - action: network.egress
+        - action: self.elevate
+        - action: pr.merge
+    budget:
+      max_tokens_per_task: 8000
+      max_cost_microdollars: 5000
+
+  hanuman:
+    description: "Coding agent (future)"
+    autonomy_level: 1
+    capabilities:
+      allow:
+        - action: llm.inference
+          resource: llm_profile
+          values: [coding]
+        - action: file.read
+          resource: worktree
+        - action: file.write
+          resource: worktree
+        - action: code.execute
+          resource: worktree
+        - action: git.branch.create
+        - action: git.commit
+        - action: git.push
+          resource: feature_refs
+        - action: pr.create
+      deny:
+        - action: file.write
+          resource: vishwakarma_source
+        - action: git.push
+          resource: protected_refs
+        - action: git.push.force
+        - action: "*.modify"
+        - action: credential.read
+          resource: master_credentials
+        - action: network.egress
+        - action: self.elevate
+        - action: pr.merge
+        - action: repo.settings.modify
+    budget:
+      max_tokens_per_task: 20000
+      max_cost_microdollars: 20000
+      max_execution_time_seconds: 300
+
+autonomy_restrictions:
+  global_denials:
+    - action: policy.modify
+      reason: "Agents cannot modify security policies"
+    - action: credential.read
+      resource: master_credentials
+      reason: "Agents cannot read upstream master credentials"
+    - action: audit.disable
+      reason: "Agents cannot disable auditing"
+    - action: enforcement.bypass
+      reason: "Agents cannot bypass mandatory enforcement points"
+    - action: self.elevate
+      reason: "Agents cannot grant themselves additional permissions"
+    - action: pr.merge
+      reason: "Agents cannot merge their own pull requests"
+
+autonomy_levels:
+  L0_confined:
+    description: "Read files in worktree. No network. No shell."
+    file_access: [read.worktree]
+    shell_access: none
+    network_access: none
+    requires_approval_for: []
+    note: "L0 does not require approval for brokered llm.inference"
+  L1_supervised:
+    description: "Read/write in worktree. Sandboxed shell with allowlist."
+    file_access: [read.worktree, write.worktree]
+    shell_access: allowlist
+    network_access: none
+    requires_approval_for: [package.install]
+  L2_autonomous:
+    description: "Full worktree. Sandboxed shell. Limited network egress."
+    file_access: [read.worktree, write.worktree]
+    shell_access: allowlist
+    network_access: allowlist
+    requires_approval_for: []
+  L3_trusted:
+    description: "Extended tools. Network to allowlisted hosts."
+    file_access: [read.worktree, write.worktree]
+    shell_access: extended_allowlist
+    network_access: allowlist
+    requires_approval_for: []
+
+audit:
+  enabled: true
+  log_path: "${VISHWAKARMA_HOME}/.dharma/audit.log"
+  hash_chain: true
+  redact_credentials: true
+  redact_patterns:
+    - "sk-*"
+    - "ghp_*"
+    - "Bearer *"
+  retention_days: 30
+  fail_closed_on_persistence_error: true
+
+fail_closed:
+  on_policy_error: deny
+  on_audit_error: deny
+  on_budget_exceeded: deny
+  on_credential_missing: deny
+  on_timeout: deny
+  on_unknown_action: deny
+  on_unknown_resource: deny
+  on_malformed_request: deny
+  on_missing_repository_context: deny
+  on_missing_task_context: deny
+
+credentials:
+  master_keys:
+    - OPENROUTER_API_KEY
+    - TRIVENI_MASTER_KEY
+  agent_access: deny
+  scoped_tokens:
+    enabled: true
+    issuer: "dharma.credential_scoper"
+    ttl_seconds: 3600
+    non_delegation: true
+    replay_protection: true
+  env_var_scoping:
+    role: supplementary
+    strip_from_subprocess: true
+
+budget:
+  preauthorization: true
+  reservation_ttl_seconds: 60
+  reconcile_on_completion: true
+  fail_closed_on_reservation_error: true

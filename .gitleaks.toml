@@ -8,10 +8,9 @@ useDefault = true
 description = "Allowlist for test fixture strings that resemble API keys but are mock data"
 
 # Test fixture strings used to verify error sanitization - not real secrets.
-# Each is a synthetic string used in tests/test_triveni_maya.py and
-# tests/test_triveni_gateway.py to verify that credential-like strings
-# do not leak into AgentResult error messages.
-# These are regex patterns where . matches any character (intentionally loose).
+# These are synthetic strings used in test files to verify that
+# credential-like strings do not leak into error messages or audit logs.
+# These are regex patterns where . matches any character.
 regexes = [
   "sk-sec...2345",
   "sk-secret-key-12345",
@@ -20,8 +19,14 @@ regexes = [
   "sk-or-v1-abc123secretkey",
   "sk-or-v1-abc123secretkey1234",
   "sk-or-...tkey",
+  "sk-or-...ghi789",
+  "sk-or-v1-abc123def456",
+  "sk-or-v1-abc123def456ghi789",
+  "sk-abcdef1234567890",
   "sk-secret",
   "sk-key",
+  "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+  "eyJtoken123",
 ]
 
 # .env.example files contain placeholder values only
