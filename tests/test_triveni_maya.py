@@ -463,31 +463,39 @@ class TestTriveniMayaAgentCLIIntegration:
     """Tests for CLI --maya triveni integration."""
 
     def test_cli_triveni_mode(self, monkeypatch):
-        """CLI --maya triveni constructs TriveniMayaAgent and runs successfully."""
+        """CLI --maya triveni works (governed path with synthetic provider)."""
         from vishwakarma.cli import main
+        from vishwakarma.triveni.interfaces import LLMMessage
 
-        # Monkeypatch EmbeddedTriveni.complete to avoid real API calls
         fake_response = make_response(content="## Plan from Triveni")
 
-        class FakeEmbeddedTriveni:
-            def __init__(self, *args, **kwargs):
-                pass
+        # Since --maya triveni now uses GovernedBrahma, we need to
+        # mock the governed path. The easiest way is to mock
+        # GovernedBrahma to return a Brahma with a TriveniMayaAgent
+        # backed by a fake gateway.
+        from vishwakarma.graph import Brahma
+        from vishwakarma.agents.triveni_maya import TriveniMayaAgent
+        from vishwakarma.agents.hanuman import HanumanAgent
 
+        class FakeGateway:
             def complete(self, profile, messages, context=None):
                 return fake_response
 
-        # Patch the imports in cli module
-        import vishwakarma.cli as cli_mod
-        original_triveni = cli_mod.EmbeddedTriveni
-        original_registry = cli_mod.ProfileRegistry
-        cli_mod.EmbeddedTriveni = FakeEmbeddedTriveni
-        cli_mod.ProfileRegistry = lambda *a, **kw: None
+        class MockGovernedBrahma:
+            def create_orchestrator(self, requirement, **kwargs):
+                return Brahma(
+                    design_agent=TriveniMayaAgent(gateway=FakeGateway(), profile="architect"),
+                    coding_agent=HanumanAgent(),
+                )
+
+        import vishwakarma.governed as governed_mod
+        original_governed = governed_mod.GovernedBrahma
+        governed_mod.GovernedBrahma = MockGovernedBrahma
 
         try:
             result = main(["Build a calculator", "--maya", "triveni"])
         finally:
-            cli_mod.EmbeddedTriveni = original_triveni
-            cli_mod.ProfileRegistry = original_registry
+            governed_mod.GovernedBrahma = original_governed
 
         assert result["status"] == "completed"
         assert "Plan from Triveni" in result["plan"]
