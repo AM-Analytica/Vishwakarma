@@ -160,6 +160,39 @@ uv run vishwakarma --maya llm "Build a calculator"
 - **No application architecture changes** in governance/documentation milestones
 - **Do not begin subsequent milestones** without explicit owner approval
 
+## Playbook Reference
+
+This project follows the AI Engineering Playbook:
+
+- **Version:** v1.0.0
+- **Repository:** AM-Analytica/ai-engineering-playbook
+- **Commit:** `5cec6f1`
+- **Registry:** `registry.yaml` in the playbook repository
+
+The playbook is the authoritative source of organization-wide engineering governance. Before any implementation task:
+
+1. Read `registry.yaml` for applicable policies.
+2. Follow the policy hierarchy: universal → profile → project → task.
+3. Report the playbook version in all implementation reports.
+4. If instructions conflict with mandatory policies, stop and report.
+5. If mandatory policies cannot be loaded, stop and report.
+
+The playbook does not modify Vishwakarma's code, architecture, or configuration — it is a governance reference only. Do not duplicate playbook policies in this file; reference them instead.
+
+### Playbook-Related Existing Rules
+
+The following existing Vishwakarma rules correspond to playbook policies. No conflicts have been identified — existing rules are consistent with or stricter than playbook requirements:
+
+| Vishwakarma rule | Playbook policy | Notes |
+|------------------|----------------|-------|
+| Never commit directly to `main` | POL-GIT-001 | Consistent |
+| Conventional commit prefixes | POL-GIT-002 | Consistent |
+| Run `uv run pytest` before every commit | STD-TST-001 | Consistent |
+| No credentials in source code | POL-SEC-001 | Consistent |
+| Hermes must not approve or merge its own PRs | POL-DEV-006 | Consistent |
+| No paid LLM inference without owner approval | POL-DEV-002 | Consistent |
+| No destructive Git operations | POL-GIT-007 | Consistent |
+
 ## Documentation Conventions
 
 - Conversation logs in `conversations/YYYY-MM-DD_N.md`
@@ -167,3 +200,4 @@ uv run vishwakarma --maya llm "Build a calculator"
 - Architecture docs in `docs/architecture/`
 - Architecture diagram: `docs/architecture/vishwakarma-architecture.html`
 - Update README.md roadmap table after each milestone
+- ADRs should reference the playbook version they were decided against
