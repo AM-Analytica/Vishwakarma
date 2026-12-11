@@ -145,10 +145,10 @@ class PolicyContext:
     vishwakarma_root: Optional[str] = None
 
     def has_repository_identity(self) -> bool:
-        return self.repository_id is not None
+        return self.repository_id is not None and self.repository_id != ""
 
     def has_task_context(self) -> bool:
-        return self.task_id is not None
+        return self.task_id is not None and self.task_id != ""
 
 
 @dataclass(frozen=True)
