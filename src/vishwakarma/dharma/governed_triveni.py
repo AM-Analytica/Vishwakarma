@@ -2,11 +2,19 @@
 
 Wraps EmbeddedTriveni with Dharma authorization enforcement.
 Agents call the governed gateway, which:
-1. Checks Dharma policy (is this agent allowed to use this profile?)
-2. Checks budget (has this task exceeded its limit?)
-3. Calls EmbeddedTriveni.complete() (which resolves credentials internally)
-4. Records audit event
-5. Returns the LLMResponse to the agent
+
+1. Evaluates Dharma policy (side-effect-free)
+2. Enforces budget reservation
+3. Durably records authorization intent (MANDATORY pre-invocation audit)
+4. Invokes the LLM provider (only if audit succeeds)
+5. Reconciles budget with actual usage
+6. Records outcome audit event (MANDATORY post-invocation audit)
+7. Returns the LLMResponse to the agent
+
+Mandatory audit: Pre-invocation audit is fail-closed. If the audit
+log cannot be written, the provider is NOT invoked. Post-invocation
+audit is also fail-closed — a successful provider call cannot produce
+an ordinary successful result if the outcome cannot be recorded.
 
 The agent never sees OPENROUTER_API_KEY. Triveni resolves it
 internally. Dharma authorizes the agent's right to use the gateway.

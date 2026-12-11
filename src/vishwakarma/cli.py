@@ -10,6 +10,20 @@ from .graph import Brahma
 from .triveni import EmbeddedTriveni, ProfileRegistry
 
 
+def _print_result(result, brahma=None):
+    """Print the Brahma orchestration result."""
+    print("=== Vishwakarma — Brahma Orchestration ===\n")
+    print(f"Requirement:\n  {result['requirement']}\n")
+    print(f"Status: {result['status']}\n")
+    if result.get("plan"):
+        print(f"Maya's Plan:\n{result['plan']}\n")
+    if result.get("implementation"):
+        print(f"Hanuman's Implementation:\n{result['implementation']}\n")
+    if result.get("error"):
+        print(f"Error: {result['error']}\n")
+    print("=== Workflow Complete ===")
+
+
 def main(argv=None):
     """Run the Vishwakarma CLI.
 
@@ -62,9 +76,34 @@ def main(argv=None):
         }
 
     if args.maya == "triveni":
-        registry = ProfileRegistry()
-        triveni = EmbeddedTriveni(profile_registry=registry)
-        design_agent = TriveniMayaAgent(gateway=triveni, profile="architect")
+        if args.governed:
+            # Governed mode: use GovernedBrahma with Dharma enforcement
+            from .governed import GovernedBrahma
+            from .dharma.exceptions import DharmaError
+            try:
+                governed = GovernedBrahma()
+                brahma = governed.create_orchestrator(
+                    args.requirement,
+                    maya_mode="triveni",
+                    agent_id="maya",
+                    repository_id="AM-Analytica/Vishwakarma",
+                )
+                result = brahma.run(args.requirement)
+                _print_result(result, brahma)
+                return result
+            except DharmaError as e:
+                return {
+                    "requirement": args.requirement,
+                    "status": "failed",
+                    "error": str(e),
+                    "plan": "", "implementation": "",
+                    "failed_agent": "governed",
+                }
+        else:
+            # Non-governed Triveni (backward compat — no Dharma enforcement)
+            registry = ProfileRegistry()
+            triveni = EmbeddedTriveni(profile_registry=registry)
+            design_agent = TriveniMayaAgent(gateway=triveni, profile="architect")
     elif args.maya == "llm" and args.dev_mode:
         design_agent = LLMMayaAgent()
     else:
