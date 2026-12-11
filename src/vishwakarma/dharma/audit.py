@@ -411,6 +411,8 @@ class AuditLogger:
         """Create an event, log it, and return it.
 
         Thread-safe: the entire create+log is under the lock.
+        Credential redaction is applied to action_target and decision_reason
+        BEFORE hash computation and persistence.
 
         Raises:
             AuditPersistenceError: If persistence fails.
@@ -418,6 +420,10 @@ class AuditLogger:
         """
         if self._corrupted:
             raise AuditError("Audit chain is corrupted. Manual intervention required.")
+
+        # Redact credentials BEFORE creating the event (so hash is computed on redacted data)
+        action_target = redact(action_target) if action_target else action_target
+        decision_reason = redact(decision_reason) if decision_reason else decision_reason
 
         with self._lock:
             event = AuditEvent.create(
