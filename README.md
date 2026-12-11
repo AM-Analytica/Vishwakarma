@@ -172,9 +172,9 @@ See [docs/architecture/triveni.md](docs/architecture/triveni.md) for full archit
 | 2.2 | ✅ Complete | Triveni — central LLM gateway foundation |
 | 2.2.1 | ✅ Complete | Embedded Triveni — LLM gateway refactoring |
 | 2.2.2 | ✅ Complete | GitHub integration and development governance |
-| 2.3 | Planned | Maya migration to Triveni and live validation |
+| 2.3 | ⚠️ PR Open | Maya migration to Triveni — gateway-routed inference |
 | 3.0 | 🔬 Research | Hanuman architecture research |
-| 3.1 | ⚠️ PR Open | Workspace management and hardening (PR #1) |
+| 3.1 | ✅ Complete | Workspace management and hardening |
 | 3.2 | 🔬 Research | Revised Triveni external client research (provisionally accepted) |
 | 4.0 | Planned | Dharma architecture and threat assessment |
 | 4.1 | Planned | Dharma Core and foundational audit logging |
@@ -184,5 +184,8 @@ See [docs/architecture/triveni.md](docs/architecture/triveni.md) for full archit
 | — | Planned | Functional Hanuman implementation |
 | — | Planned | Remaining Dharma capabilities and security hardening |
 | — | Future | Persistent knowledge, mobile connectivity |
+| Veda 1.0 | Proposed | Minimum viable persistent project context (planning only) |
+| Verification 1.0 | Proposed | Independent implementation verification (planning only) |
+| Benchmark 1.0 | Proposed | Agent effectiveness and operational benchmarking (planning only) |
 
 **Status legend:** ✅ Complete (merged to main) · ⚠️ PR Open (functionally accepted, awaiting merge) · 🔬 Research (research only, not implementation) · Planned (not started)

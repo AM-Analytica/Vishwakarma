@@ -8,6 +8,13 @@ Triveni is the centralized LLM gateway for Vishwakarma. It provides a single, co
 
 Triveni is currently implemented as an **embedded gateway** (`EmbeddedTriveni`) using the LiteLLM Python SDK. It runs within the Vishwakarma Python process — no Docker container or separate HTTP service is required for native Python agents (Maya).
 
+As of Milestone 2.3, Maya's production inference path routes through
+Triveni via `TriveniMayaAgent` (`--maya triveni`). The legacy
+`LLMMayaAgent` (`--maya llm`) is retained for backward compatibility
+and regression testing but is documented as a legacy direct-provider
+integration. The long-term objective is to deprecate direct provider
+access and make Triveni the default production inference path.
+
 A standalone Docker Compose deployment (`infrastructure/triveni/`) using LiteLLM Proxy is also available for deployments that prefer an external service.
 
 ## Planned HTTP Interface (Research Only — Not Implemented)
