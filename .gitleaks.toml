@@ -20,9 +20,11 @@ regexes = [
   "sk-or-v1-abc123secretkey1234",
   "sk-or-...tkey",
   "sk-or-...ghi789",
+  "sk-or-v1-abc123def456",
+  "sk-or-v1-abc123def456ghi789",
+  "sk-abcdef1234567890",
   "sk-secret",
   "sk-key",
-  "sk-abcdef1234567890",
   "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
 ]
 
