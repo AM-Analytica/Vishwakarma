@@ -177,8 +177,8 @@ See [docs/architecture/triveni.md](docs/architecture/triveni.md) for full archit
 | 3.1 | ✅ Complete | Workspace management and hardening |
 | 3.2 | 🔬 Research | Revised Triveni external client research (provisionally accepted) |
 | 4.0 | ✅ Complete | Dharma architecture and threat assessment |
-| 4.1 | Planned | Dharma Core and foundational audit logging |
-| 4.2 | Planned | Agent and tool authorization |
+| 4.1 | ✅ Complete | Dharma Core and foundational audit logging |
+| 4.2 | 🔬 In Progress | Agent and tool authorization |
 | 4.3 | Planned | Secure execution isolation |
 | — | Planned | Triveni HTTP interface implementation |
 | — | Planned | Functional Hanuman implementation |
