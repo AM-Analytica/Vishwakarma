@@ -1,14 +1,21 @@
 """Structured, hash-chain tamper-evident audit logging for Dharma.
 
 Properties:
-    - Single-writer: one AuditLogger owns the log file.
-    - Thread sync: threading.Lock serializes writes.
+    - Single-writer: exclusive ownership via platform-native file locking.
+    - Thread sync: threading.Lock serializes writes within the process.
     - Durable: fsync before authorize() returns.
     - Restart recovery: verify last event hash, truncate partial writes.
     - Corrupted chain: halt, log error, require manual intervention.
-    - Credential redaction: patterns applied before persistence.
-    - Fail-closed: fsync failure → DENY (not authorize).
-    - Stderr fallback: diagnostic only, does not authorize.
+    - Credential redaction: patterns applied before persistence and hash.
+    - Fail-closed: fsync failure or lock failure → DENY (not authorize).
+    - Stderr fallback: diagnostic only, does not authorize execution.
+
+Cross-process locking:
+    On POSIX (Linux, macOS): fcntl.flock on the lock file.
+    On Windows: msvcrt.locking on the lock file.
+    If exclusive ownership cannot be acquired, AuditLogger raises
+    AuditPersistenceError (fail-closed). Stale locks are detected by
+    writing the owner PID and checking if it's still alive.
 """
 
 from __future__ import annotations
@@ -25,6 +32,112 @@ from pathlib import Path
 from typing import Optional, TextIO
 
 from .exceptions import AuditError, AuditPersistenceError
+
+
+# ─── Platform-native file locking ──────────────────────────────
+
+_IS_WINDOWS = sys.platform == "win32"
+
+
+def _try_acquire_lock(lock_path: str) -> bool:
+    """Try to acquire an exclusive lock on the given lock file.
+
+    Returns True if the lock was acquired, False if another process
+    holds it. On unsupported platforms, returns True (no locking).
+
+    Strategy:
+        1. Try to create the lock file exclusively (O_CREAT|O_EXCL).
+        2. If it exists, check if the owner PID is still alive.
+        3. If the owner is dead, reclaim the lock.
+        4. If the owner is alive, fail (another process holds it).
+    """
+    if _IS_WINDOWS:
+        return _try_acquire_lock_windows(lock_path)
+    else:
+        return _try_acquire_lock_posix(lock_path)
+
+
+def _try_acquire_lock_posix(lock_path: str) -> bool:
+    """Acquire lock on POSIX using fcntl.flock."""
+    try:
+        import fcntl
+    except ImportError:
+        # No fcntl — cannot enforce cross-process locking
+        return True
+
+    try:
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o644)
+    except OSError:
+        return False
+
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # Write our PID for stale-lock detection
+        os.ftruncate(fd, 0)
+        os.write(fd, f"{os.getpid()}\n".encode("utf-8"))
+        os.fsync(fd)
+        # Keep fd open — store it globally for release
+        _lock_fds[lock_path] = fd
+        return True
+    except (OSError, IOError):
+        os.close(fd)
+        return False
+
+
+def _try_acquire_lock_windows(lock_path: str) -> bool:
+    """Acquire lock on Windows using a PID-based lock file.
+
+    Windows doesn't have fcntl.flock. We use a PID file approach:
+    1. Try to create the file exclusively.
+    2. If it exists, check if the PID is alive.
+    3. If stale, reclaim.
+    """
+    try:
+        fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o644)
+        os.write(fd, f"{os.getpid()}\n".encode("utf-8"))
+        os.fsync(fd)
+        _lock_fds[lock_path] = fd  # Keep open
+        return True
+    except FileExistsError:
+        # Check if the owner is still alive
+        try:
+            with open(lock_path, "r") as f:
+                pid_str = f.read().strip()
+            pid = int(pid_str)
+            # On Windows, check if process exists
+            import ctypes
+            kernel32 = ctypes.windll.kernel32
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            if handle:
+                kernel32.CloseHandle(handle)
+                return False  # Process still alive — lock held
+            # Process is dead — reclaim
+            os.unlink(lock_path)
+            fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o644)
+            os.write(fd, f"{os.getpid()}\n".encode("utf-8"))
+            os.fsync(fd)
+            _lock_fds[lock_path] = fd
+            return True
+        except (ValueError, OSError, ImportError, AttributeError):
+            return False  # Cannot determine — fail closed
+
+
+def _release_lock(lock_path: str) -> None:
+    """Release the exclusive lock on the given lock file."""
+    fd = _lock_fds.pop(lock_path, None)
+    if fd is not None:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        try:
+            os.unlink(lock_path)
+        except OSError:
+            pass
+
+
+_lock_fds: dict[str, int] = {}
 
 
 # ─── Audit Event ───────────────────────────────────────────────
@@ -269,20 +382,26 @@ class AuditLogger:
     """
 
     def __init__(self, log_path: str, *, redact_patterns: Optional[list] = None):
-        """Initialize the audit logger.
+        """Initialize the audit logger with exclusive ownership.
+
+        Acquires a platform-native exclusive lock on the log file
+        to prevent concurrent writers. If the lock cannot be acquired
+        (another process holds it), raises AuditPersistenceError
+        (fail-closed).
 
         Args:
             log_path: Path to the audit log file.
             redact_patterns: Optional list of regex patterns for credential redaction.
 
         Raises:
-            AuditPersistenceError: If the log cannot be opened or the
-                existing chain is corrupted (complete records).
+            AuditPersistenceError: If the lock cannot be acquired or
+                the existing chain is corrupted (complete records).
         """
         self._path = log_path
+        self._lock_path = log_path + ".lock"
         self._lock = threading.Lock()
         self._sequence = 0
-        self._previous_hash = "0000000000000000000000000000000000000000000000000000000000000000"
+        self._previous_hash = "0" * 64
         self._corrupted = False
         self._redact_patterns = redact_patterns or _REDACT_PATTERNS
 
@@ -291,8 +410,26 @@ class AuditLogger:
         if parent:
             os.makedirs(parent, exist_ok=True)
 
+        # Acquire exclusive cross-process lock
+        if not _try_acquire_lock(self._lock_path):
+            raise AuditPersistenceError(
+                f"Cannot acquire exclusive lock on {self._lock_path}. "
+                f"Another process may hold it."
+            )
+
         # Load existing chain on restart
         self._load_existing()
+
+    def __del__(self):
+        """Release the exclusive lock on shutdown."""
+        self.release()
+
+    def release(self) -> None:
+        """Release the exclusive lock and close resources.
+
+        Safe to call multiple times. Called automatically on __del__.
+        """
+        _release_lock(self._lock_path)
 
     def _load_existing(self) -> None:
         """Load the existing audit chain on restart."""

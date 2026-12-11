@@ -1,13 +1,16 @@
 """Policy schema models for Dharma.
 
 Frozen dataclasses representing the validated, immutable policy
-snapshot loaded from dharma-policy.yaml.
+snapshot loaded from dharma-policy.yaml. All collections use
+immutable types (tuples, MappingProxyType) to enforce recursive
+immutability.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
+from types import MappingProxyType
+from typing import Mapping, Optional
 
 
 @dataclass(frozen=True)
@@ -17,7 +20,7 @@ class CapabilityEntry:
     Attributes:
         action: Action name or suffix wildcard (e.g., 'llm.inference', '*.modify').
         resource: Optional resource name reference.
-        values: Optional list of allowed values (for llm_profile).
+        values: Tuple of allowed values (for llm_profile).
         sandbox_level: Optional minimum sandbox level (for code.execute).
     """
 
@@ -165,27 +168,29 @@ class PolicySnapshot:
     """Immutable, validated policy snapshot.
 
     Loaded at Dharma initialization and frozen. No mutation possible
-    after construction. All collections are tuples (immutable).
+    after construction. All mappings are wrapped in MappingProxyType
+    (read-only views) to enforce recursive immutability of nested
+    collections.
 
     Attributes:
         schema_version: Schema version string.
         policy_version: Policy version string.
-        actions: Map of action name → ActionDefinition.
-        resources: Map of resource name → ResourceDefinition.
-        agents: Map of agent name → AgentDefinition.
+        actions: Read-only mapping of action name to ActionDefinition.
+        resources: Read-only mapping of resource name to ResourceDefinition.
+        agents: Read-only mapping of agent name to AgentDefinition.
         autonomy_restrictions: Tuple of AutonomyRestriction.
-        autonomy_levels: Map of level name → AutonomyLevelDefinition.
-        fail_closed: Map of fail_closed key → 'deny'.
+        autonomy_levels: Read-only mapping of level name to AutonomyLevelDefinition.
+        fail_closed: Read-only mapping of fail_closed key to 'deny'.
     """
 
     schema_version: str
     policy_version: str
-    actions: dict[str, ActionDefinition] = field(default_factory=dict)
-    resources: dict[str, ResourceDefinition] = field(default_factory=dict)
-    agents: dict[str, AgentDefinition] = field(default_factory=dict)
+    actions: Mapping[str, ActionDefinition] = field(default_factory=dict)
+    resources: Mapping[str, ResourceDefinition] = field(default_factory=dict)
+    agents: Mapping[str, AgentDefinition] = field(default_factory=dict)
     autonomy_restrictions: tuple[AutonomyRestriction, ...] = field(default_factory=tuple)
-    autonomy_levels: dict[str, AutonomyLevelDefinition] = field(default_factory=dict)
-    fail_closed: dict[str, str] = field(default_factory=dict)
+    autonomy_levels: Mapping[str, AutonomyLevelDefinition] = field(default_factory=dict)
+    fail_closed: Mapping[str, str] = field(default_factory=dict)
 
     @property
     def is_loaded(self) -> bool:

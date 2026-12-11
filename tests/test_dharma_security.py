@@ -527,6 +527,7 @@ class TestAuditDurability:
                 action=f"test_{i}",
                 decision="allow",
             )
+        logger.release()
 
         # Restart
         logger2 = AuditLogger(log_path)
@@ -535,6 +536,7 @@ class TestAuditDurability:
             action="test_after_restart",
             decision="deny",
         )
+        logger2.release()
 
         is_valid, reason = AuditVerifier.verify_file(log_path)
         assert is_valid is True
@@ -546,6 +548,7 @@ class TestAuditDurability:
         logger = AuditLogger(log_path)
         logger.create_and_log(agent_id="a", action="t1", decision="allow")
         logger.create_and_log(agent_id="b", action="t2", decision="deny")
+        logger.release()
 
         # Append partial
         with open(log_path, "a") as f:
@@ -554,39 +557,30 @@ class TestAuditDurability:
         # Recover
         logger2 = AuditLogger(log_path)
         logger2.create_and_log(agent_id="c", action="t3", decision="allow")
+        logger2.release()
 
         is_valid, reason = AuditVerifier.verify_file(log_path)
         assert is_valid is True
         assert "3 events" in reason
 
     def test_multiple_writers_same_file(self, tmp_path):
-        """Two AuditLogger instances on the same file — second one
-        loads the existing chain and continues.
+        """Two AuditLogger instances targeting the same file — the second
+        must fail because exclusive ownership is enforced.
 
-        This is NOT cross-process locking — it's in-process single-writer.
-        Two instances in the same process both load the existing chain
-        and may produce conflicting writes. This test documents that
-        the single-writer ownership model is a process-level restriction.
+        This is NOT cross-process locking — it's in-process exclusive
+        ownership via platform-native file locking. The second writer
+        is denied because the first holds the lock.
         """
         log_path = str(tmp_path / "audit.log")
         logger1 = AuditLogger(log_path)
         logger1.create_and_log(agent_id="a", action="t1", decision="allow")
 
-        # Second logger loads the existing chain
-        logger2 = AuditLogger(log_path)
-        assert logger2.sequence == 1  # Continues from where logger1 left off
+        # Second logger should fail to acquire ownership
+        from vishwakarma.dharma.exceptions import AuditPersistenceError
+        with pytest.raises(AuditPersistenceError, match="Cannot acquire exclusive lock"):
+            AuditLogger(log_path)
 
-        # Both can write (no cross-instance locking)
-        # This is the documented limitation: single-writer is process-level,
-        # not instance-level. In practice, only one AuditLogger should be
-        # active per process.
-        logger1.create_and_log(agent_id="b", action="t2", decision="deny")
-        logger2.create_and_log(agent_id="c", action="t3", decision="allow")
-
-        # The chain may be broken because both wrote without coordination
-        # This is documented as a known limitation.
-        # The test verifies that the second logger loaded the existing chain.
-        assert logger2.sequence >= 1
+        logger1.release()  # Clean up
 
     def test_credential_redaction_in_persisted_record(self, tmp_path):
         """Credentials are redacted in the persisted file, not just in memory."""
@@ -618,7 +612,28 @@ class TestEnforcementGateway:
     def gateway(self, policy, tmp_path):
         evaluator = DharmaEvaluator(policy)
         audit = AuditLogger(str(tmp_path / "audit.log"))
-        return DharmaGateway(evaluator, audit)
+
+        # Inject a budget enforcer that always succeeds
+        class AlwaysSucceedBudgetEnforcer:
+            def reserve(self, agent_id, task_id, estimated_max_tokens, estimated_max_cost_microdollars):
+                return BudgetReservation(
+                    agent_id=agent_id,
+                    task_id=task_id,
+                    reserved_tokens=estimated_max_tokens,
+                    reserved_cost_microdollars=estimated_max_cost_microdollars,
+                    remaining_tokens=estimated_max_tokens,
+                    remaining_cost_microdollars=estimated_max_cost_microdollars,
+                    expires_at="2026-12-11T12:00:00Z",
+                )
+            def reconcile(self, reservation, actual_tokens, actual_cost):
+                pass
+            def remaining(self, agent_id, task_id):
+                return (9999, 9999)
+
+        return DharmaGateway(
+            evaluator, audit,
+            budget_enforcer=AlwaysSucceedBudgetEnforcer(),
+        )
 
     def test_policy_evaluator_is_side_effect_free(self, policy):
         """PolicyEvaluator.evaluate has no side effects — it doesn't

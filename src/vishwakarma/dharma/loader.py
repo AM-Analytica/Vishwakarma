@@ -15,6 +15,7 @@ Loads dharma-policy.yaml with strict validation:
 from __future__ import annotations
 
 import re
+from types import MappingProxyType
 from typing import Any, Optional
 
 import yaml
@@ -544,12 +545,12 @@ class PolicyLoader:
         return PolicySnapshot(
             schema_version=schema_version,
             policy_version=policy_version,
-            actions=actions,
-            resources=resources,
-            agents=agents,
+            actions=MappingProxyType(actions),
+            resources=MappingProxyType(resources),
+            agents=MappingProxyType(agents),
             autonomy_restrictions=tuple(denials),
-            autonomy_levels=autonomy_levels,
-            fail_closed=fail_closed,
+            autonomy_levels=MappingProxyType(autonomy_levels),
+            fail_closed=MappingProxyType(fail_closed),
         )
 
     def _parse_capabilities(

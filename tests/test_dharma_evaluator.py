@@ -405,6 +405,7 @@ class TestAuditLogger:
         logger1 = AuditLogger(log_path)
         logger1.create_and_log(agent_id="maya", action="test", decision="allow")
         logger1.create_and_log(agent_id="maya", action="test2", decision="deny")
+        logger1.release()  # Release lock before creating new logger
 
         # Simulate restart: new logger loads existing log
         logger2 = AuditLogger(log_path)
@@ -421,6 +422,7 @@ class TestAuditLogger:
         logger = AuditLogger(log_path)
         logger.create_and_log(agent_id="maya", action="test", decision="allow")
         logger.create_and_log(agent_id="maya", action="test2", decision="deny")
+        logger.release()
 
         # Append a partial (incomplete) line
         with open(log_path, "a") as f:
@@ -441,6 +443,7 @@ class TestAuditLogger:
         logger = AuditLogger(log_path)
         logger.create_and_log(agent_id="maya", action="test", decision="allow")
         logger.create_and_log(agent_id="maya", action="test2", decision="deny")
+        logger.release()
 
         # Tamper: modify the first event's hash (complete record)
         with open(log_path, "r") as f:
