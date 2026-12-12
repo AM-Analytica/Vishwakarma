@@ -178,8 +178,8 @@ See [docs/architecture/triveni.md](docs/architecture/triveni.md) for full archit
 | 3.2 | 🔬 Research | Revised Triveni external client research (provisionally accepted) |
 | 4.0 | ✅ Complete | Dharma architecture and threat assessment |
 | 4.1 | ✅ Complete | Dharma Core and foundational audit logging |
-| 4.2 | 🔬 In Progress | Agent and tool authorization |
-| 4.3 | Planned | Secure execution isolation |
+| 4.2 | ✅ Complete | Agent and tool authorization |
+| 4.3 | 🔬 In Progress | Secure execution isolation architecture |
 | — | Planned | Triveni HTTP interface implementation |
 | — | Planned | Functional Hanuman implementation |
 | — | Planned | Remaining Dharma capabilities and security hardening |
