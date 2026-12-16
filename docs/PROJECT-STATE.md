@@ -6,7 +6,8 @@
 ## Current Milestone
 
 **M4.3.2** — Released. `milestone-4.3.2` tag on `ae6dbf2`.
-**M4.3.2.1** — In progress (context optimization, docs only).
+**M4.3.2.1** — Released. `milestone-4.3.2.1` tag on `036929e`.
+**Development ownership transitioning to ChatGPT/Codex.** Hermes remains available for independent validation and local infrastructure testing.
 
 ## Release Tags
 
@@ -18,13 +19,15 @@
 | milestone-4.3.0 | `06ad44a` | Released |
 | milestone-4.3.1 | `0f9cadf` | Released |
 | milestone-4.3.2 | `ae6dbf2` | Released |
+| milestone-4.3.2.1 | `036929e` | Released |
 
 ## Active PR
 
 | PR | Branch | Head | Status |
 |----|--------|------|--------|
 | #2 | milestone/2.3-maya-triveni | — | OPEN (stale) |
-| #10 | milestone/4.3.2.1-context-optimization | (pending) | In progress |
+
+No active development PR. Development ownership transitioning to ChatGPT/Codex.
 
 ## Regression Baseline
 
@@ -51,7 +54,9 @@ Docker integration: `VISHWAKARMA_DOCKER_TEST=1 uv run pytest` → 575 passed, 4 
 
 ## Next Authorized Action
 
-Complete M4.3.2.1 (context optimization), then await human authorization for M4.3.3.
+M4.3.2.1 released. Development ownership transitioning to ChatGPT/Codex.
+Hermes remains available for independent validation and local infrastructure testing.
+M4.3.3 not yet authorized — await human authorization.
 
 ## Deferred Work
 
