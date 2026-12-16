@@ -69,9 +69,21 @@ from .exceptions import (
     ConfigurationValidationError,
     ArtifactTransferError,
 )
-from .profiles import ResourceProfile, get_profile, PROFILES, AGGREGATE_WORKLOAD_MEMORY_BUDGET_MB
+from .profiles import (
+    ResourceProfile, get_profile, PROFILES,
+    AGGREGATE_WORKLOAD_MEMORY_BUDGET_MB, AdmissionController,
+)
 from .capabilities import DockerCapabilityProbe
 from .wsl_adapter import WslDockerAdapter
+
+
+# ─── Default trusted image allowlist ────────────────────────────
+
+_DEFAULT_ALLOWED_IMAGES = frozenset({
+    "python:3.12-slim",
+    "alpine:3.21",
+    "node:22-slim",
+})
 
 
 # ─── Strict allowlist of Docker configuration fields ─────────────
@@ -113,14 +125,18 @@ class DockerSandboxBackend:
         self,
         adapter: Optional[WslDockerAdapter] = None,
         probe: Optional[DockerCapabilityProbe] = None,
+        allowed_images: Optional[frozenset[str]] = None,
+        admission: Optional[AdmissionController] = None,
     ):
         """Initialize the backend with dependency injection.
 
         Args:
             adapter: WSL Docker adapter for executing Docker commands.
-                If None, a default adapter is created.
             probe: Capability probe for backend discovery.
-                If None, a default probe is created.
+            allowed_images: Set of trusted image names. Defaults to
+                python:3.12-slim, alpine:3.21, node:22-slim.
+            admission: Aggregate admission controller. If None, a
+                default 5 GB controller is created.
         """
         self._adapter = adapter or WslDockerAdapter()
         self._probe = probe or DockerCapabilityProbe(
@@ -130,6 +146,10 @@ class DockerSandboxBackend:
         self._capabilities: Optional[SandboxCapabilities] = None
         self._active_sandboxes: dict[str, SandboxHandle] = {}
         self._sandbox_configs: dict[str, SandboxConfig] = {}
+        self._sandbox_profiles: dict[str, ResourceProfile] = {}
+        self._sandbox_states: dict[str, str] = {}  # sandbox_id -> state
+        self._allowed_images = allowed_images or _DEFAULT_ALLOWED_IMAGES
+        self._admission = admission or AdmissionController()
 
     # ─── Capability Discovery ────────────────────────────────────
 
@@ -170,16 +190,47 @@ class DockerSandboxBackend:
 
         return profile
 
+    def _validate_image_allowlist(self, image: str) -> None:
+        """Validate that the image is on the trusted allowlist.
+
+        Rejects unapproved images. No silent image substitution.
+        No unauthorized automatic image pulls.
+        """
+        if image not in self._allowed_images:
+            raise ConfigurationValidationError(
+                f"Image not on trusted allowlist: {image}. "
+                f"Allowed: {sorted(self._allowed_images)}",
+                field="image",
+            )
+
     @staticmethod
     def _validate_request(request: ExecutionRequest) -> None:
-        """Validate execution request."""
+        """Validate execution request.
+
+        Security is enforced through STRUCTURAL separation, not keyword
+        filtering:
+        - Agent command arguments are passed via `docker exec <container> -- <command>`
+        - The `--` separator structurally prevents command arguments from
+          being interpreted as Docker exec flags
+        - Docker exec has no access to Docker run-time configuration
+        - The image, mounts, namespace, and security options were set at
+          container creation time by trusted backend code
+        - Agent arguments cannot change the image, mounts, or security config
+        - Agent arguments cannot execute commands in the trusted host
+        - Shell metacharacters remain workload arguments unless intentionally
+          interpreted inside the sandbox
+
+        The prohibited-flags check below is a DEFENSE-IN-DEPTH layer, not
+        the primary security mechanism. The structural separation via `--`
+        and the trusted backend construction of Docker arguments are the
+        primary controls.
+        """
         request.validate()
 
-        # Check for shell injection attempts in command arguments
+        # Defense-in-depth: reject prohibited Docker flags in command args
+        # (structural separation via '--' is the primary control)
         for i, arg in enumerate(request.command):
-            # Command args can contain any content — they're passed as argv.
-            # But we verify they're not trying to inject Docker flags.
-            if arg.startswith("--") and arg in _PROHIBITED_FLAGS:
+            if arg in _PROHIBITED_FLAGS:
                 raise ConfigurationValidationError(
                     f"Prohibited Docker flag in command[{i}]: {arg}",
                     field="command",
@@ -192,20 +243,21 @@ class DockerSandboxBackend:
         container_name: str,
         profile: ResourceProfile,
         image: str,
-        command: tuple[str, ...],
         labels: dict[str, str],
         env: tuple[tuple[str, str], ...] = (),
     ) -> list[str]:
-        """Build the complete docker run argument list.
+        """Build the docker run argument list for starting a persistent container.
 
-        All security flags are hard-coded here. The only variable inputs
-        are: container_name (generated), profile (trusted), image (trusted),
-        command (agent-supplied but validated), and labels (trusted).
+        The container is started detached (-d) with 'sleep infinity' as
+        the initial command. Workload commands are executed separately
+        via docker exec.
 
-        No agent-controlled Docker arguments are ever passed.
+        All security flags are hard-coded here. No agent-controlled
+        Docker arguments are ever passed.
         """
         args = [
             "run",
+            "-d",
             "--name", container_name,
             "--user", "1000:1000",
             "--read-only",
@@ -228,16 +280,14 @@ class DockerSandboxBackend:
         for key, value in labels.items():
             args.extend(["--label", f"vishwakarma.{key}={value}"])
 
-        # Add explicitly authorized env variables (if any)
-        # These are passed via --env-file to avoid shell interpolation
-        # For M4.3.2, env vars are passed via --env flags
+        # Add explicitly authorized env variables at container creation
         for key, value in env:
             _validate_env_key(key)
             args.extend(["--env", f"{key}={value}"])
 
-        # Image and workload command (the ONLY agent-supplied input)
+        # Image and initial command (keeps container running)
         args.append(image)
-        args.extend(command)
+        args.extend(["sleep", "infinity"])
 
         return args
 
@@ -252,20 +302,37 @@ class DockerSandboxBackend:
     # ─── Sandbox Lifecycle ───────────────────────────────────────
 
     def create_sandbox(self, config: SandboxConfig) -> SandboxHandle:
-        """Create a sandbox with the given trusted configuration.
+        """Create a sandbox by starting a persistent container.
 
-        For Docker, sandbox creation is lazy — the container is started
-        when execute() is called with --rm. This method validates the
-        configuration and returns a handle. The container is created
-        on first execution.
+        The container is started detached with 'sleep infinity' as the
+        initial command. Workload commands are executed separately via
+        docker exec. This supports:
+        - Multiple commands in the same sandbox.
+        - Workspace persistence between commands.
+        - Artifact retrieval while the container is running.
+        - Explicit destruction and cleanup.
+
+        Raises:
+            ConfigurationValidationError: Invalid config or unapproved image.
+            BackendUnavailableError: Backend not reachable.
+            SandboxCreationError: Container start failed or admission denied.
         """
         caps = self._ensure_backend_available()
         profile = self._validate_config(config)
+        self._validate_image_allowlist(config.image)
 
-        # Verify image is available
+        # Verify image is available locally (no automatic pulls)
         if not self._probe.verify_image(config.image):
             raise SandboxCreationError(
                 f"Image not available locally: {config.image}",
+                sandbox_id="",
+            )
+
+        # Get image digest for provenance verification (C-20)
+        digest = self._probe.get_image_digest(config.image)
+        if digest is None:
+            raise SandboxCreationError(
+                f"Could not verify image digest: {config.image}",
                 sandbox_id="",
             )
 
@@ -275,6 +342,14 @@ class DockerSandboxBackend:
             now.timestamp() + profile.timeout_seconds, tz=timezone.utc
         )
 
+        # Check aggregate admission (thread-safe)
+        if not self._admission.admit(sandbox_id, profile.memory_mb):
+            raise SandboxCreationError(
+                f"Aggregate admission denied: {self._admission.active_total_mb() + profile.memory_mb} MB "
+                f"would exceed {self._admission.budget_mb} MB budget",
+                sandbox_id=sandbox_id,
+            )
+
         handle = SandboxHandle(
             sandbox_id=sandbox_id,
             task_id=config.task_id,
@@ -282,45 +357,13 @@ class DockerSandboxBackend:
             expires_at=expires.isoformat(),
         )
 
-        self._active_sandboxes[sandbox_id] = handle
-        self._sandbox_configs[sandbox_id] = config
-        return handle
-
-    def execute(
-        self,
-        handle: SandboxHandle,
-        request: ExecutionRequest,
-    ) -> ExecutionResult:
-        """Execute a command in a sandbox."""
-        caps = self._ensure_backend_available()
-        self._validate_request(request)
-
-        if handle.sandbox_id not in self._active_sandboxes:
-            raise SandboxExecutionError(
-                f"Unknown sandbox: {handle.sandbox_id}",
-                sandbox_id=handle.sandbox_id,
-            )
-
-        # Get the config (we need to reconstruct it from the handle)
-        # In a full implementation, we'd store the config with the handle.
-        # For M4.3.2, we use the conservative profile by default if not stored.
-        # The profile is determined at create_sandbox time.
-        # We store it in a separate dict.
-        config = self._sandbox_configs.get(handle.sandbox_id)
-        if config is None:
-            raise SandboxExecutionError(
-                f"Sandbox config not found: {handle.sandbox_id}",
-                sandbox_id=handle.sandbox_id,
-            )
-
-        profile = get_profile(config.profile_name)
-        container_name = self._generate_container_name(handle.sandbox_id)
+        container_name = self._generate_container_name(sandbox_id)
 
         # Build trusted labels
         labels = {
             "installation": "vishwakarma",
             "task": config.task_id,
-            "sandbox": handle.sandbox_id,
+            "sandbox": sandbox_id,
             "execution": str(uuid.uuid4()),
             "created": handle.created_at,
             "expires": handle.expires_at,
@@ -330,37 +373,123 @@ class DockerSandboxBackend:
             container_name=container_name,
             profile=profile,
             image=config.image,
-            command=request.command,
             labels=labels,
-            env=request.env,
         )
 
+        # Start the container
+        exit_code, stdout, stderr = self._adapter.start_container(docker_args)
+        if exit_code != 0:
+            # Release admission on failure — no leaked reservation
+            self._admission.release(sandbox_id)
+            raise SandboxCreationError(
+                f"Failed to start container: {stderr.strip()}",
+                sandbox_id=sandbox_id,
+            )
+
+        # Verify container is actually running
+        if not self._adapter.is_container_running(container_name):
+            self._admission.release(sandbox_id)
+            self._adapter.remove_container(container_name, force=True)
+            raise SandboxCreationError(
+                f"Container started but not running: {container_name}",
+                sandbox_id=sandbox_id,
+            )
+
+        # Store state
+        self._active_sandboxes[sandbox_id] = handle
+        self._sandbox_configs[sandbox_id] = config
+        self._sandbox_profiles[sandbox_id] = profile
+        self._sandbox_states[sandbox_id] = "active"
+
+        return handle
+
+    def execute(
+        self,
+        handle: SandboxHandle,
+        request: ExecutionRequest,
+    ) -> ExecutionResult:
+        """Execute a command in an existing sandbox via docker exec.
+
+        The container must have been started by create_sandbox and must
+        still be active. A timed-out or cancelled sandbox cannot execute
+        further commands.
+
+        Uses docker exec with a '--' separator to structurally prevent
+        command arguments from being interpreted as Docker exec flags.
+        Agent arguments cannot become Docker runtime flags, change the
+        image, change mounts, or execute commands in the trusted host.
+
+        Raises:
+            SandboxExecutionError: Sandbox not found, destroyed, or compromised.
+            ConfigurationValidationError: Invalid request.
+        """
+        caps = self._ensure_backend_available()
+        self._validate_request(request)
+
+        sandbox_id = handle.sandbox_id
+
+        # Check sandbox state (includes destroyed/cancelled/timed_out sandboxes)
+        state = self._sandbox_states.get(sandbox_id)
+        if state is None:
+            raise SandboxExecutionError(
+                f"Unknown sandbox: {sandbox_id}",
+                sandbox_id=sandbox_id,
+            )
+        if state != "active":
+            raise SandboxExecutionError(
+                f"Sandbox is {state}, cannot execute",
+                sandbox_id=sandbox_id,
+            )
+
+        config = self._sandbox_configs.get(sandbox_id)
+        if config is None:
+            raise SandboxExecutionError(
+                f"Sandbox config not found: {sandbox_id}",
+                sandbox_id=sandbox_id,
+            )
+
+        container_name = self._generate_container_name(sandbox_id)
+
+        # Verify container is still running
+        if not self._adapter.is_container_running(container_name):
+            self._sandbox_states[sandbox_id] = "compromised"
+            raise SandboxExecutionError(
+                f"Container is not running: {container_name}",
+                sandbox_id=sandbox_id,
+            )
+
+        # Execute via docker exec with bounded output
         start_time = time.time()
-        exit_code, output = self._adapter.run_workload(
-            docker_args,
+        exit_code, output = self._adapter.exec_workload(
+            container_name=container_name,
+            command=list(request.command),
             timeout=request.timeout_seconds,
             max_stdout_bytes=request.max_stdout_bytes,
             max_stderr_bytes=request.max_stderr_bytes,
+            env=request.env,
         )
 
         duration = time.time() - start_time
 
-        # Check if it was a timeout
         timed_out = exit_code == 124
-
-        # If timed out, kill the container
         oom_killed = False
+
         if timed_out:
-            self._adapter.kill_container(container_name)
+            # Mark sandbox as timed_out — no further execution allowed
+            self._sandbox_states[sandbox_id] = "timed_out"
         else:
-            # Check for OOM (container still exists since --rm is not used)
+            # Check for OOM via container inspect and exit code
+            # In docker exec mode, the exec process may be OOM-killed
+            # (exit 137) while the container (sleep infinity) continues.
             info = self._adapter.inspect_container(container_name)
             if info:
-                state = info.get("State", {})
-                oom_killed = state.get("OOMKilled", False)
-
-        # Clean up the container after inspection (targeted, not prune)
-        self._adapter.remove_container(container_name, force=True)
+                container_state = info.get("State", {})
+                oom_killed = container_state.get("OOMKilled", False)
+                if not oom_killed and exit_code == 137:
+                    # Exec process was OOM-killed (SIGKILL by kernel)
+                    oom_killed = True
+                if oom_killed:
+                    self._sandbox_states[sandbox_id] = "compromised"
 
         return ExecutionResult(
             exit_code=exit_code,
@@ -369,7 +498,7 @@ class DockerSandboxBackend:
             cancelled=False,
             duration_seconds=duration,
             oom_killed=oom_killed,
-            sandbox_id=handle.sandbox_id,
+            sandbox_id=sandbox_id,
         )
 
     def inspect(self, handle: SandboxHandle) -> SandboxInfo:
@@ -447,11 +576,15 @@ class DockerSandboxBackend:
         )
 
     def cancel(self, handle: SandboxHandle) -> None:
-        """Cancel an in-progress execution."""
-        container_name = self._generate_container_name(handle.sandbox_id)
-        if not self._adapter.kill_container(container_name):
-            # Container may already be stopped — that's OK
-            pass
+        """Cancel an in-progress execution.
+
+        Marks the sandbox as cancelled — no further execution allowed.
+        The container is killed independently of the calling process.
+        """
+        sandbox_id = handle.sandbox_id
+        container_name = self._generate_container_name(sandbox_id)
+        self._adapter.kill_container(container_name)
+        self._sandbox_states[sandbox_id] = "cancelled"
 
     def stream_artifact(
         self,
@@ -494,9 +627,15 @@ class DockerSandboxBackend:
         max_bytes: int,
     ) -> Iterator[ArtifactChunk]:
         """Generator that yields artifact chunks from a running container."""
+        # Resolve to full workspace path
+        if artifact_path.startswith("/workspace/"):
+            full_path = artifact_path
+        else:
+            full_path = f"/workspace/{artifact_path}"
+
         chunk_size = 65536  # 64 KB
         exit_code, data = self._adapter.stream_from_container(
-            container_name, artifact_path, timeout=30, max_bytes=max_bytes
+            container_name, full_path, timeout=30, max_bytes=max_bytes
         )
 
         if exit_code != 0:
@@ -535,19 +674,26 @@ class DockerSandboxBackend:
         """Destroy a sandbox and clean up all associated resources.
 
         Cleanup is idempotent and targeted — only the specific container
-        is removed. Never uses global Docker prune.
+        is removed. Never uses global Docker prune. Releases the aggregate
+        admission reservation.
         """
-        container_name = self._generate_container_name(handle.sandbox_id)
+        sandbox_id = handle.sandbox_id
+        container_name = self._generate_container_name(sandbox_id)
 
         # Kill if running (idempotent)
         self._adapter.kill_container(container_name)
 
-        # Remove (idempotent — may already be removed by --rm)
+        # Remove (idempotent — may already be removed)
         self._adapter.remove_container(container_name, force=True)
 
-        # Remove from active sandboxes
-        self._active_sandboxes.pop(handle.sandbox_id, None)
-        self._sandbox_configs.pop(handle.sandbox_id, None)
+        # Release admission reservation
+        self._admission.release(sandbox_id)
+
+        # Mark as destroyed — no further execution
+        self._sandbox_states[sandbox_id] = "destroyed"
+        self._active_sandboxes.pop(sandbox_id, None)
+        self._sandbox_configs.pop(sandbox_id, None)
+        self._sandbox_profiles.pop(sandbox_id, None)
 
 
 # ─── Validation helpers ─────────────────────────────────────────

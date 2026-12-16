@@ -123,10 +123,10 @@ class TestSandboxCreation:
     def test_create_sandbox_invalid_image(self, backend):
         config = SandboxConfig(
             profile_name=ProfileName.CONSERVATIVE,
-            image="nonexistent:999.999",
+            image="untrusted:latest",  # Not on allowlist
             task_id="test-invalid",
         )
-        with pytest.raises(SandboxCreationError):
+        with pytest.raises(ConfigurationValidationError):
             backend.create_sandbox(config)
 
 
@@ -550,23 +550,23 @@ class TestLifecycleCleanup:
         adapter.verify_backend.return_value = True
         adapter.distribution = "Ubuntu-24.04"
         adapter.docker_socket = "unix:///run/user/1000/docker.sock"
+        adapter.start_container.return_value = (0, "id", "")
+        adapter.is_container_running.return_value = True
+        adapter.kill_container.return_value = True
+        adapter.remove_container.return_value = True
 
         probe = MagicMock()
         probe.probe.return_value = backend.discover_capabilities()
         probe.verify_image.return_value = True
+        probe.get_image_digest.return_value = "sha256:abc"
 
         mock_backend = DockerSandboxBackend(adapter=adapter, probe=probe)
         handle = mock_backend.create_sandbox(conservative_config)
         mock_backend.destroy(handle)
 
-        # Verify kill and remove were called
+        # Verify kill and remove were called (targeted, not prune)
         adapter.kill_container.assert_called()
         adapter.remove_container.assert_called()
-
-        # Verify no prune was called — check all run_docker calls
-        # The adapter mock doesn't have run_docker called with prune
-        # (kill_container and remove_container use run_docker internally,
-        # but the mock intercepts at a higher level)
 
     def test_cancel_kills_container(self, backend, conservative_config):
         handle = backend.create_sandbox(conservative_config)
@@ -587,25 +587,14 @@ class TestLifecycleCleanup:
 
     def test_ownership_labels_present(self, backend, conservative_config):
         """Verify Vishwakarma ownership labels are applied."""
-        from vishwakarma.sandbox.wsl_adapter import WslDockerAdapter
-        adapter = WslDockerAdapter()
-
         handle = backend.create_sandbox(conservative_config)
         try:
-            req = ExecutionRequest(
-                command=("sh", "-c", "sleep 30"),
-                timeout_seconds=30,
-            )
-            # Start execution (will be killed by timeout, but container starts)
-            # Actually, --rm means we can't inspect after exit.
-            # Instead, verify labels are in the docker run args.
-            # We do this by checking the backend's _build_docker_run_args.
+            # Verify labels are in the docker run args
             profile = PROFILES[ProfileName.CONSERVATIVE]
             args = backend._build_docker_run_args(
                 container_name="test-labels",
                 profile=profile,
                 image="alpine:3.21",
-                command=("sleep", "30"),
                 labels={
                     "installation": "vishwakarma",
                     "task": "test",
@@ -649,7 +638,7 @@ class TestCredentialIsolation:
             backend.destroy(handle)
 
     def test_explicit_env_passed(self, backend, conservative_config):
-        """Verify explicitly authorized env vars are passed."""
+        """Verify explicitly authorized env vars are passed via docker exec."""
         handle = backend.create_sandbox(conservative_config)
         try:
             req = ExecutionRequest(
@@ -662,3 +651,209 @@ class TestCredentialIsolation:
             assert b"test-value" in result.output.stdout
         finally:
             backend.destroy(handle)
+
+
+# ─── Lifecycle Tests ────────────────────────────────────────────
+
+
+class TestSandboxLifecycle:
+    """Tests for the persistent container session lifecycle."""
+
+    def test_multiple_commands_same_sandbox(self, backend, conservative_config):
+        """Execute multiple commands in the same sandbox session."""
+        handle = backend.create_sandbox(conservative_config)
+        try:
+            # First command
+            req1 = ExecutionRequest(
+                command=("sh", "-c", "echo first > /workspace/out.txt"),
+                timeout_seconds=15,
+            )
+            result1 = backend.execute(handle, req1)
+            assert result1.exit_code == 0
+
+            # Second command — workspace persists
+            req2 = ExecutionRequest(
+                command=("cat", "/workspace/out.txt"),
+                timeout_seconds=15,
+            )
+            result2 = backend.execute(handle, req2)
+            assert result2.exit_code == 0
+            assert b"first" in result2.output.stdout
+        finally:
+            backend.destroy(handle)
+
+    def test_workspace_persistence_between_commands(self, backend, conservative_config):
+        """Files created in one command are accessible in the next."""
+        handle = backend.create_sandbox(conservative_config)
+        try:
+            # Create a file
+            req1 = ExecutionRequest(
+                command=("sh", "-c", "echo 'persisted content' > /workspace/data.txt && echo CREATED"),
+                timeout_seconds=15,
+            )
+            result1 = backend.execute(handle, req1)
+            assert result1.exit_code == 0
+            assert b"CREATED" in result1.output.stdout
+
+            # Read the file in a separate command
+            req2 = ExecutionRequest(
+                command=("cat", "/workspace/data.txt"),
+                timeout_seconds=15,
+            )
+            result2 = backend.execute(handle, req2)
+            assert result2.exit_code == 0
+            assert b"persisted content" in result2.output.stdout
+        finally:
+            backend.destroy(handle)
+
+    def test_artifact_retrieval_after_command(self, backend, conservative_config):
+        """Retrieve an artifact after successful command completion."""
+        handle = backend.create_sandbox(conservative_config)
+        try:
+            # Create an artifact
+            req = ExecutionRequest(
+                command=("sh", "-c", "echo 'artifact data' > /workspace/result.txt"),
+                timeout_seconds=15,
+            )
+            result = backend.execute(handle, req)
+            assert result.exit_code == 0
+
+            # Retrieve the artifact — container is still running
+            chunks = list(backend.stream_artifact(handle, "result.txt"))
+            data = b"".join(chunk.data for chunk in chunks)
+            assert b"artifact data" in data
+        finally:
+            backend.destroy(handle)
+
+    def test_artifact_retrieval_after_nonzero_exit(self, backend, conservative_config):
+        """Retrieve an artifact after a non-zero command exit (if safe)."""
+        handle = backend.create_sandbox(conservative_config)
+        try:
+            # Create an artifact, then exit with non-zero
+            req = ExecutionRequest(
+                command=("sh", "-c", "echo 'partial result' > /workspace/out.txt; exit 1"),
+                timeout_seconds=15,
+            )
+            result = backend.execute(handle, req)
+            assert result.exit_code == 1
+
+            # Container is still running — artifact is accessible
+            chunks = list(backend.stream_artifact(handle, "out.txt"))
+            data = b"".join(chunk.data for chunk in chunks)
+            assert b"partial result" in data
+        finally:
+            backend.destroy(handle)
+
+    def test_no_execution_after_destroy(self, backend, conservative_config):
+        """No execution is possible after sandbox destruction."""
+        from vishwakarma.sandbox.exceptions import SandboxExecutionError
+        handle = backend.create_sandbox(conservative_config)
+        backend.destroy(handle)
+
+        req = ExecutionRequest(command=("echo", "hello"))
+        with pytest.raises(SandboxExecutionError):
+            backend.execute(handle, req)
+
+    def test_no_execution_after_timeout(self, backend, conservative_config):
+        """No execution is possible after a timeout."""
+        from vishwakarma.sandbox.exceptions import SandboxExecutionError
+        handle = backend.create_sandbox(conservative_config)
+        try:
+            # Cause a timeout
+            req = ExecutionRequest(
+                command=("sleep", "300"),
+                timeout_seconds=3,
+            )
+            result = backend.execute(handle, req)
+            assert result.timed_out
+
+            # Further execution should fail
+            req2 = ExecutionRequest(command=("echo", "hello"))
+            with pytest.raises(SandboxExecutionError):
+                backend.execute(handle, req2)
+        finally:
+            backend.destroy(handle)
+
+    def test_no_cross_task_workspace_reuse(self, backend, conservative_config):
+        """Task A's workspace is not accessible from task B."""
+        config_a = SandboxConfig(
+            profile_name=ProfileName.CONSERVATIVE,
+            image="alpine:3.21",
+            task_id="lifecycle-task-a",
+        )
+        config_b = SandboxConfig(
+            profile_name=ProfileName.CONSERVATIVE,
+            image="alpine:3.21",
+            task_id="lifecycle-task-b",
+        )
+
+        handle_a = backend.create_sandbox(config_a)
+        handle_b = backend.create_sandbox(config_b)
+
+        try:
+            # Task A creates a file
+            req_a = ExecutionRequest(
+                command=("sh", "-c", "echo 'task-a-secret' > /workspace/secret.txt"),
+                timeout_seconds=15,
+            )
+            backend.execute(handle_a, req_a)
+
+            # Task B cannot read it
+            req_b = ExecutionRequest(
+                command=("cat", "/workspace/secret.txt"),
+                timeout_seconds=15,
+            )
+            result_b = backend.execute(handle_b, req_b)
+            assert result_b.exit_code != 0  # File doesn't exist in B's workspace
+        finally:
+            backend.destroy(handle_a)
+            backend.destroy(handle_b)
+
+
+# ─── Aggregate Admission Tests ──────────────────────────────────
+
+
+class TestAggregateAdmission:
+    """Tests for aggregate resource admission enforcement."""
+
+    def test_two_conservative_allowed(self, backend):
+        """Two conservative sandboxes should be admitted (1.5GB < 5GB)."""
+        config_a = SandboxConfig(
+            profile_name=ProfileName.CONSERVATIVE, image="alpine:3.21", task_id="adm-a")
+        config_b = SandboxConfig(
+            profile_name=ProfileName.CONSERVATIVE, image="alpine:3.21", task_id="adm-b")
+
+        handle_a = backend.create_sandbox(config_a)
+        handle_b = backend.create_sandbox(config_b)
+        try:
+            assert handle_a.sandbox_id != handle_b.sandbox_id
+        finally:
+            backend.destroy(handle_a)
+            backend.destroy(handle_b)
+
+    def test_two_standard_denied(self, backend):
+        """Two standard sandboxes (6GB) exceed 5GB budget."""
+        from vishwakarma.sandbox.exceptions import SandboxCreationError
+        config_a = SandboxConfig(
+            profile_name=ProfileName.STANDARD, image="alpine:3.21", task_id="adm-std-a")
+        handle_a = backend.create_sandbox(config_a)
+        try:
+            config_b = SandboxConfig(
+                profile_name=ProfileName.STANDARD, image="alpine:3.21", task_id="adm-std-b")
+            with pytest.raises(SandboxCreationError, match="admission"):
+                backend.create_sandbox(config_b)
+        finally:
+            backend.destroy(handle_a)
+
+    def test_admission_released_after_destroy(self, backend):
+        """Destroying a sandbox releases its admission reservation."""
+        config = SandboxConfig(
+            profile_name=ProfileName.STANDARD, image="alpine:3.21", task_id="adm-release")
+        handle = backend.create_sandbox(config)
+        backend.destroy(handle)
+
+        # Should be able to create another standard sandbox
+        config2 = SandboxConfig(
+            profile_name=ProfileName.STANDARD, image="alpine:3.21", task_id="adm-release-2")
+        handle2 = backend.create_sandbox(config2)
+        backend.destroy(handle2)

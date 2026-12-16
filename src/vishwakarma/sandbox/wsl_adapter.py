@@ -138,6 +138,58 @@ class WslDockerAdapter:
         Returns:
             (exit_code, OutputCapture)
         """
+        return self._run_with_bounded_output(
+            docker_args, timeout, max_stdout_bytes, max_stderr_bytes
+        )
+
+    def start_container(self, docker_args: list[str], timeout: float = 30) -> tuple[int, str, str]:
+        """Start a detached container (docker run -d).
+
+        Returns (exit_code, container_id_stdout, stderr).
+        """
+        return self.run_docker(docker_args, timeout=timeout)
+
+    def exec_workload(
+        self,
+        container_name: str,
+        command: list[str],
+        timeout: float,
+        max_stdout_bytes: int,
+        max_stderr_bytes: int,
+        env: tuple[tuple[str, str], ...] = (),
+    ) -> tuple[int, OutputCapture]:
+        """Execute a command in a running container with bounded output.
+
+        Uses docker exec — no shell interpolation. The command is passed
+        as an argv list. Structural separation is ensured by:
+        - Docker exec treats everything after the container name as the
+          command (not as exec options)
+        - The adapter constructs the full argv — agents never control
+          Docker exec options
+        - wsl.exe --exec passes the argv directly (no shell)
+        - The image, mounts, and security config were set at container
+          creation time and cannot be changed via exec
+
+        Returns:
+            (exit_code, OutputCapture)
+        """
+        docker_args = ["exec", "--user", "1000:1000"]
+        for key, value in env:
+            docker_args.extend(["--env", f"{key}={value}"])
+        docker_args.append(container_name)
+        docker_args.extend(command)
+        return self._run_with_bounded_output(
+            docker_args, timeout, max_stdout_bytes, max_stderr_bytes
+        )
+
+    def _run_with_bounded_output(
+        self,
+        docker_args: list[str],
+        timeout: float,
+        max_stdout_bytes: int,
+        max_stderr_bytes: int,
+    ) -> tuple[int, OutputCapture]:
+        """Internal: run a Docker command with bounded streaming output."""
         cmd = self._build_wsl_cmd(docker_args)
         try:
             process = subprocess.Popen(
@@ -160,7 +212,6 @@ class WslDockerAdapter:
             )
             return process.returncode, capture
         except subprocess.TimeoutExpired:
-            # Process is still running — caller must kill the container
             return 124, OutputCapture(
                 stdout=b"",
                 stderr=f"Execution timed out after {timeout}s".encode(),

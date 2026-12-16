@@ -187,3 +187,60 @@ def check_aggregate_admission(
     """
     total_mb = sum(p.memory_mb for p in profiles)
     return total_mb <= AGGREGATE_WORKLOAD_MEMORY_BUDGET_MB
+
+
+# ─── Admission Controller ───────────────────────────────────────
+
+
+import threading
+
+
+class AdmissionController:
+    """Concurrency-safe aggregate resource admission controller.
+
+    Tracks active sandbox memory reservations and denies admission when
+    the aggregate would exceed the 5 GB budget.
+
+    This is a process-lifetime controller. Durable cross-process
+    reconciliation is assigned to M4.3.4.
+    """
+
+    def __init__(self, budget_mb: int = AGGREGATE_WORKLOAD_MEMORY_BUDGET_MB):
+        self._budget = budget_mb
+        self._lock = threading.Lock()
+        self._active: dict[str, int] = {}  # sandbox_id -> memory_mb
+
+    def admit(self, sandbox_id: str, memory_mb: int) -> bool:
+        """Attempt to reserve memory for a sandbox.
+
+        Thread-safe. Returns True if admitted, False if the aggregate
+        would exceed the budget.
+        """
+        with self._lock:
+            total = sum(self._active.values()) + memory_mb
+            if total > self._budget:
+                return False
+            self._active[sandbox_id] = memory_mb
+            return True
+
+    def release(self, sandbox_id: str) -> None:
+        """Release a sandbox's memory reservation.
+
+        Idempotent — safe to call multiple times.
+        """
+        with self._lock:
+            self._active.pop(sandbox_id, None)
+
+    def active_total_mb(self) -> int:
+        """Return the total currently reserved memory."""
+        with self._lock:
+            return sum(self._active.values())
+
+    @property
+    def budget_mb(self) -> int:
+        return self._budget
+
+    def active_count(self) -> int:
+        """Return the number of active sandboxes."""
+        with self._lock:
+            return len(self._active)

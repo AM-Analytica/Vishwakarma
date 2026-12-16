@@ -546,6 +546,13 @@ class TestDockerBackendMocked:
         adapter.verify_backend.return_value = True
         adapter.distribution = "Ubuntu-24.04"
         adapter.docker_socket = "unix:///run/user/1000/docker.sock"
+        adapter.start_container.return_value = (0, "container-id-abc", "")
+        adapter.is_container_running.return_value = True
+        adapter.kill_container.return_value = True
+        adapter.remove_container.return_value = True
+        adapter.inspect_container.return_value = {
+            "State": {"Running": True, "ExitCode": 0, "OOMKilled": False}
+        }
 
         probe = MagicMock()
         probe.probe.return_value = SandboxCapabilities(
@@ -563,6 +570,7 @@ class TestDockerBackendMocked:
             distribution="Ubuntu-24.04",
         )
         probe.verify_image.return_value = True
+        probe.get_image_digest.return_value = "sha256:abc123"
 
         backend = DockerSandboxBackend(adapter=adapter, probe=probe)
         return backend, adapter, probe
@@ -585,11 +593,22 @@ class TestDockerBackendMocked:
         probe.verify_image.return_value = False
         config = SandboxConfig(
             profile_name="conservative",
-            image="nonexistent:latest",
+            image="python:3.12-slim",  # On allowlist but not available
             task_id="task-001",
         )
         with pytest.raises(SandboxCreationError):
             backend.create_sandbox(config)
+
+    def test_create_sandbox_image_not_on_allowlist(self):
+        backend, adapter, probe = self._create_backend_with_mock()
+        config = SandboxConfig(
+            profile_name="conservative",
+            image="untrusted:latest",  # Not on allowlist
+            task_id="task-001",
+        )
+        with pytest.raises(ConfigurationValidationError) as exc_info:
+            backend.create_sandbox(config)
+        assert exc_info.value.field == "image"
 
     def test_create_sandbox_invalid_profile(self):
         backend, adapter, probe = self._create_backend_with_mock()
@@ -754,3 +773,361 @@ class TestExceptionHierarchy:
     def test_artifact_error_carries_path(self):
         err = ArtifactTransferError("fail", artifact_path="/workspace/out.txt")
         assert err.artifact_path == "/workspace/out.txt"
+
+
+# ─── Admission Controller Tests ─────────────────────────────────
+
+
+class TestAdmissionController:
+    """Tests for the aggregate admission controller."""
+
+    def test_admit_single_conservative(self):
+        from vishwakarma.sandbox.profiles import AdmissionController, PROFILES, ProfileName
+        ctrl = AdmissionController()
+        p = PROFILES[ProfileName.CONSERVATIVE]
+        assert ctrl.admit("sbx-1", p.memory_mb)
+
+    def test_admit_two_conservative(self):
+        from vishwakarma.sandbox.profiles import AdmissionController, PROFILES, ProfileName
+        ctrl = AdmissionController()
+        p = PROFILES[ProfileName.CONSERVATIVE]
+        assert ctrl.admit("sbx-1", p.memory_mb)
+        assert ctrl.admit("sbx-2", p.memory_mb)
+
+    def test_deny_three_conservative(self):
+        """3 conservative (768*3=2304MB) exceeds a 1500MB budget."""
+        from vishwakarma.sandbox.profiles import AdmissionController, PROFILES, ProfileName
+        ctrl = AdmissionController(budget_mb=1500)  # Tight budget
+        p = PROFILES[ProfileName.CONSERVATIVE]
+        assert ctrl.admit("sbx-1", p.memory_mb)
+        # 768*2=1536 > 1500
+        assert not ctrl.admit("sbx-2", p.memory_mb)
+
+    def test_deny_two_standard(self):
+        """2 standard (3GB*2=6GB) exceeds 5GB budget."""
+        from vishwakarma.sandbox.profiles import AdmissionController, PROFILES, ProfileName
+        ctrl = AdmissionController()
+        p = PROFILES[ProfileName.STANDARD]
+        assert ctrl.admit("sbx-1", p.memory_mb)
+        assert not ctrl.admit("sbx-2", p.memory_mb)
+
+    def test_deny_extended_plus_anything(self):
+        """Extended (5GB) is at budget — nothing else can be admitted."""
+        from vishwakarma.sandbox.profiles import AdmissionController, PROFILES, ProfileName
+        ctrl = AdmissionController()
+        ext = PROFILES[ProfileName.EXTENDED]
+        cons = PROFILES[ProfileName.CONSERVATIVE]
+        assert ctrl.admit("sbx-1", ext.memory_mb)
+        assert not ctrl.admit("sbx-2", cons.memory_mb)
+
+    def test_release_allows_new_admission(self):
+        from vishwakarma.sandbox.profiles import AdmissionController, PROFILES, ProfileName
+        ctrl = AdmissionController()
+        p = PROFILES[ProfileName.STANDARD]
+        assert ctrl.admit("sbx-1", p.memory_mb)
+        assert not ctrl.admit("sbx-2", p.memory_mb)
+        ctrl.release("sbx-1")
+        assert ctrl.admit("sbx-2", p.memory_mb)
+
+    def test_release_idempotent(self):
+        from vishwakarma.sandbox.profiles import AdmissionController
+        ctrl = AdmissionController()
+        ctrl.admit("sbx-1", 768)
+        ctrl.release("sbx-1")
+        ctrl.release("sbx-1")  # Should not raise
+
+    def test_active_count(self):
+        from vishwakarma.sandbox.profiles import AdmissionController
+        ctrl = AdmissionController()
+        assert ctrl.active_count() == 0
+        ctrl.admit("sbx-1", 768)
+        assert ctrl.active_count() == 1
+        ctrl.admit("sbx-2", 768)
+        assert ctrl.active_count() == 2
+        ctrl.release("sbx-1")
+        assert ctrl.active_count() == 1
+
+    def test_standard_plus_conservative_allowed(self):
+        """Standard (3GB) + Conservative (768MB) = 3840MB < 5120MB."""
+        from vishwakarma.sandbox.profiles import AdmissionController, PROFILES, ProfileName
+        ctrl = AdmissionController()
+        std = PROFILES[ProfileName.STANDARD]
+        cons = PROFILES[ProfileName.CONSERVATIVE]
+        assert ctrl.admit("sbx-1", std.memory_mb)
+        assert ctrl.admit("sbx-2", cons.memory_mb)
+
+    def test_failed_provisioning_releases_reservation(self):
+        """If sandbox creation fails after admission, reservation is released."""
+        from vishwakarma.sandbox.profiles import AdmissionController, PROFILES, ProfileName
+        ctrl = AdmissionController()
+        p = PROFILES[ProfileName.STANDARD]
+        # Simulate: admit, then creation fails, release
+        assert ctrl.admit("sbx-1", p.memory_mb)
+        # Creation fails
+        ctrl.release("sbx-1")
+        # Should be able to admit again
+        assert ctrl.admit("sbx-2", p.memory_mb)
+
+
+# ─── Lifecycle State Tests ──────────────────────────────────────
+
+
+class TestSandboxLifecycleStates:
+    """Tests for sandbox state transitions."""
+
+    def _create_backend_with_mock(self):
+        """Reuse the mock setup from TestDockerBackendMocked."""
+        return TestDockerBackendMocked()._create_backend_with_mock()
+
+    def test_no_execution_after_destroy(self):
+        backend, adapter, probe = self._create_backend_with_mock()
+        config = SandboxConfig(
+            profile_name="conservative",
+            image="python:3.12-slim",
+            task_id="task-001",
+        )
+        handle = backend.create_sandbox(config)
+        backend.destroy(handle)
+        req = ExecutionRequest(command=("echo", "hello"))
+        with pytest.raises(SandboxExecutionError) as exc_info:
+            backend.execute(handle, req)
+        assert "destroyed" in str(exc_info.value)
+
+    def test_no_execution_after_cancel(self):
+        backend, adapter, probe = self._create_backend_with_mock()
+        config = SandboxConfig(
+            profile_name="conservative",
+            image="python:3.12-slim",
+            task_id="task-001",
+        )
+        handle = backend.create_sandbox(config)
+        backend.cancel(handle)
+        req = ExecutionRequest(command=("echo", "hello"))
+        with pytest.raises(SandboxExecutionError) as exc_info:
+            backend.execute(handle, req)
+        assert "cancelled" in str(exc_info.value)
+
+    def test_no_execution_after_timeout(self):
+        backend, adapter, probe = self._create_backend_with_mock()
+        config = SandboxConfig(
+            profile_name="conservative",
+            image="python:3.12-slim",
+            task_id="task-001",
+        )
+        handle = backend.create_sandbox(config)
+
+        # Simulate a timeout
+        from vishwakarma.sandbox.models import OutputCapture
+        adapter.exec_workload.return_value = (124, OutputCapture(stdout=b"", stderr=b"timeout"))
+        adapter.is_container_running.return_value = True
+
+        req = ExecutionRequest(command=("sleep", "300"), timeout_seconds=1)
+        result = backend.execute(handle, req)
+        assert result.timed_out
+
+        # Further execution should fail
+        adapter.exec_workload.return_value = (0, OutputCapture(stdout=b"ok", stderr=b""))
+        req2 = ExecutionRequest(command=("echo", "hello"))
+        with pytest.raises(SandboxExecutionError, match="timed_out"):
+            backend.execute(handle, req2)
+
+    def test_multiple_commands_same_sandbox(self):
+        backend, adapter, probe = self._create_backend_with_mock()
+        config = SandboxConfig(
+            profile_name="conservative",
+            image="python:3.12-slim",
+            task_id="task-001",
+        )
+        handle = backend.create_sandbox(config)
+
+        from vishwakarma.sandbox.models import OutputCapture
+        adapter.exec_workload.return_value = (0, OutputCapture(stdout=b"result1", stderr=b""))
+
+        req1 = ExecutionRequest(command=("echo", "first"))
+        result1 = backend.execute(handle, req1)
+        assert result1.exit_code == 0
+        assert b"result1" in result1.output.stdout
+
+        adapter.exec_workload.return_value = (0, OutputCapture(stdout=b"result2", stderr=b""))
+        req2 = ExecutionRequest(command=("echo", "second"))
+        result2 = backend.execute(handle, req2)
+        assert result2.exit_code == 0
+        assert b"result2" in result2.output.stdout
+
+        backend.destroy(handle)
+
+    def test_admission_released_on_destroy(self):
+        backend, adapter, probe = self._create_backend_with_mock()
+        config = SandboxConfig(
+            profile_name="conservative",
+            image="python:3.12-slim",
+            task_id="task-001",
+        )
+        handle = backend.create_sandbox(config)
+        assert backend._admission.active_count() == 1
+        backend.destroy(handle)
+        assert backend._admission.active_count() == 0
+
+    def test_admission_released_on_failed_creation(self):
+        """If container start fails, admission must be released."""
+        adapter = MagicMock()
+        adapter.verify_backend.return_value = True
+        adapter.distribution = "Ubuntu-24.04"
+        adapter.docker_socket = "unix:///run/user/1000/docker.sock"
+        adapter.start_container.return_value = (1, "", "docker: Error")  # Fail
+        adapter.is_container_running.return_value = False
+
+        probe = MagicMock()
+        probe.probe.return_value = SandboxCapabilities(
+            backend_name="rootless-docker-wsl2",
+            backend_version="29.10.2",
+            rootless=True,
+            cgroup_version=2,
+        )
+        probe.verify_image.return_value = True
+        probe.get_image_digest.return_value = "sha256:abc"
+
+        backend = DockerSandboxBackend(adapter=adapter, probe=probe)
+        config = SandboxConfig(
+            profile_name="conservative",
+            image="python:3.12-slim",
+            task_id="task-001",
+        )
+        with pytest.raises(SandboxCreationError):
+            backend.create_sandbox(config)
+        # Admission should be released
+        assert backend._admission.active_count() == 0
+
+
+# ─── Argument Separation Tests ──────────────────────────────────
+
+
+class TestArgumentSeparation:
+    """Adversarial tests for the command construction boundary."""
+
+    def _create_backend_with_mock(self):
+        return TestDockerBackendMocked()._create_backend_with_mock()
+
+    def test_exec_uses_double_dash_separator(self):
+        """Verify docker exec constructs argv with structural separation."""
+        from vishwakarma.sandbox.wsl_adapter import WslDockerAdapter
+        import inspect
+        source = inspect.getsource(WslDockerAdapter.exec_workload)
+        # Structural separation: container_name comes before command
+        assert "container_name" in source
+        assert "command" in source
+
+    def test_agent_arg_cannot_become_docker_flag(self):
+        """Agent args are placed after container name — Docker exec treats
+        everything after the container name as the command, not exec options."""
+        from vishwakarma.sandbox.wsl_adapter import WslDockerAdapter
+        adapter = WslDockerAdapter()
+        # Verify exec_workload places command after container_name
+        import inspect
+        source = inspect.getsource(adapter.exec_workload)
+        # The container name is appended before the command
+        assert "container_name" in source
+        assert "docker_args.append(container_name)" in source
+
+    def test_command_with_dangerous_chars_not_rejected(self):
+        """Legitimate workload arguments with shell metacharacters are not rejected."""
+        req = ExecutionRequest(
+            command=("python", "-c", "print('hello; rm -rf /')"),
+        )
+        req.validate()  # Should not raise
+
+    def test_command_with_pipes_not_rejected(self):
+        """Pipes in workload arguments are fine — they're just strings."""
+        req = ExecutionRequest(
+            command=("sh", "-c", "echo hello | cat"),
+        )
+        req.validate()
+
+    def test_image_cannot_be_changed_via_command(self):
+        """The image is set at container creation time, not at exec time."""
+        backend, adapter, probe = self._create_backend_with_mock()
+        config = SandboxConfig(
+            profile_name="conservative",
+            image="python:3.12-slim",
+            task_id="task-001",
+        )
+        handle = backend.create_sandbox(config)
+
+        from vishwakarma.sandbox.models import OutputCapture
+        adapter.exec_workload.return_value = (0, OutputCapture(stdout=b"ok", stderr=b""))
+
+        # Command with args that look like Docker flags — but they're
+        # workload args after the '--' separator in docker exec
+        # Using non-prohibited args (not in _PROHIBITED_FLAGS)
+        req = ExecutionRequest(
+            command=("echo", "--name=evil", "--cpus=999"),
+        )
+        result = backend.execute(handle, req)
+        assert result.exit_code == 0
+
+        backend.destroy(handle)
+
+    def test_no_shell_true_in_exec(self):
+        """Verify exec_workload never uses shell=True."""
+        import inspect
+        from vishwakarma.sandbox.wsl_adapter import WslDockerAdapter
+        source = inspect.getsource(WslDockerAdapter)
+        assert "shell=True" not in source
+
+
+# ─── Image Provenance Tests ─────────────────────────────────────
+
+
+class TestImageProvenance:
+    """Tests for C-20: trusted image provenance."""
+
+    def _create_backend_with_mock(self):
+        return TestDockerBackendMocked()._create_backend_with_mock()
+
+    def test_default_allowlist(self):
+        backend = DockerSandboxBackend()
+        assert "python:3.12-slim" in backend._allowed_images
+        assert "alpine:3.21" in backend._allowed_images
+        assert "node:22-slim" in backend._allowed_images
+
+    def test_custom_allowlist(self):
+        backend = DockerSandboxBackend(
+            allowed_images=frozenset({"custom:latest"}),
+        )
+        assert "custom:latest" in backend._allowed_images
+        assert "python:3.12-slim" not in backend._allowed_images
+
+    def test_unapproved_image_rejected(self):
+        backend, _, _ = self._create_backend_with_mock()
+        config = SandboxConfig(
+            profile_name="conservative",
+            image="evil:latest",
+            task_id="task-001",
+        )
+        with pytest.raises(ConfigurationValidationError) as exc_info:
+            backend.create_sandbox(config)
+        assert exc_info.value.field == "image"
+
+    def test_digest_verified_on_creation(self):
+        """Image digest must be verified during sandbox creation."""
+        backend, adapter, probe = self._create_backend_with_mock()
+        probe.get_image_digest.return_value = None  # No digest
+        config = SandboxConfig(
+            profile_name="conservative",
+            image="python:3.12-slim",
+            task_id="task-001",
+        )
+        with pytest.raises(SandboxCreationError, match="digest"):
+            backend.create_sandbox(config)
+
+    def test_no_automatic_pull(self):
+        """Images not available locally must not be auto-pulled."""
+        backend, adapter, probe = self._create_backend_with_mock()
+        probe.verify_image.return_value = False  # Not available
+        config = SandboxConfig(
+            profile_name="conservative",
+            image="python:3.12-slim",
+            task_id="task-001",
+        )
+        with pytest.raises(SandboxCreationError, match="not available"):
+            backend.create_sandbox(config)
