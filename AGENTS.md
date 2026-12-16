@@ -201,3 +201,63 @@ The following existing Vishwakarma rules correspond to playbook policies. No con
 - Architecture diagram: `docs/architecture/vishwakarma-architecture.html`
 - Update README.md roadmap table after each milestone
 - ADRs should reference the playbook version they were decided against
+
+## Progressive Context Loading
+
+At the beginning of each session, load context in this order:
+
+1. **Read `AGENTS.md`** (this file) — permanent engineering instructions.
+2. **Read `docs/PROJECT-STATE.md`** — current milestone, active PR, blockers, next authorized action. Under 150 lines.
+3. **Verify actual Git state** — `git fetch origin`, `git log --oneline -5`, `git branch`, `git tag -l 'milestone-*'`.
+4. **Load task-relevant files only** — the specific roadmap section, ADRs, policies, and source files relevant to the current task.
+
+Do not load the entire `docs/` directory or historical milestone reports unless the current task requires them.
+
+Never omit mandatory security or governance context (secret management, approval gates, sandbox controls) to reduce token consumption.
+
+### Authoritative Context Files
+
+| File | Responsibility |
+|------|---------------|
+| `AGENTS.md` | Permanent engineering instructions and context-loading protocol |
+| `docs/PROJECT-STATE.md` | Current milestone, release status, active PR, blockers, next authorized action |
+| `docs/ROADMAP.md` | Milestone sequence, dependencies, acceptance criteria |
+| `docs/DECISIONS.md` | Index of approved architectural decisions and ADRs |
+
+## Compact Communication Protocol
+
+Routine completion reports should remain under 300 words and follow this format:
+
+```
+- Milestone:
+- Status:
+- PR:
+- Exact commit SHA:
+- CI:
+- Test results:
+- Changes:
+- Exceptions:
+- Blockers:
+- Decisions required:
+- Evidence references:
+- Next authorized action:
+```
+
+Persist detailed implementation reports, test evidence, and security findings in the repository (e.g., `docs/`). Do not repeat previously approved architecture, policies, roadmap, or acceptance criteria unless they have changed.
+
+Material security findings and blockers must never be omitted for brevity.
+
+## Session Checkpoint Protocol
+
+Before context compaction, session termination, or milestone handover:
+
+1. Update `docs/PROJECT-STATE.md` with current state.
+2. Record completed and pending work.
+3. Record unresolved decisions and blockers.
+4. Record branch, commit, and PR identities.
+5. Reference supporting evidence (doc paths, commit SHAs).
+6. Record the next explicitly authorized action.
+
+A fresh session must be able to resume work using repository context without the complete previous conversation.
+
+Checkpoint content documents state — it does not authorize new work or override existing approval gates.
