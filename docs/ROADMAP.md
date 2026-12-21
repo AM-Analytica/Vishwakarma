@@ -22,29 +22,53 @@
 | M4.3.0 | milestone-4.3.0 | Secure execution architecture |
 | M4.3.1 | milestone-4.3.1 | Isolation POC (15/15 experiments) |
 | M4.3.2 | milestone-4.3.2 | ExecutionSandbox Foundation (21/22 controls) |
+| M4.3.2.1 | milestone-4.3.2.1 | Context optimization |
+| M4.3.2.2 | milestone-4.3.2.2 | Local Codex workflow validation ([release record](../CHANGELOG.md)) |
 
 ## Active / Pending
 
 | Milestone | Branch | Status | Acceptance |
 |-----------|--------|--------|------------|
-| M4.3.2.1 | milestone/4.3.2.1-context-optimization | In progress | Context optimization, docs only |
+| M4.3.2.2 closure | docs/4.3.2.2-closure | Pending review | Owner accepts release documentation |
 
 ## Upcoming (Not Authorized)
 
 | Milestone | Dependencies | Scope |
 |-----------|-------------|-------|
-| M4.3.3 | M4.3.2 accepted + M4.3.2.1 | Dharma + WorkspaceManager integration, source transfer, artifact validation (POC-17) |
+| M4.3.3 | M4.3.2 accepted + M4.3.2.1 + mandatory ARM64 Docker preflight | Dharma + WorkspaceManager integration, source transfer, artifact validation (POC-17) |
 | M4.3.4 | M4.3.3 | Independent watchdog (C-22), durable lifecycle recovery |
 | M4.3.5 | M4.3.4 | Security acceptance, adversarial testing |
 
 ## Key Dependencies
 
 ```
-M4.3.2 (Released) → M4.3.2.1 (In progress, docs only)
-                  → M4.3.3 (Requires M4.3.2 + M4.3.2.1)
+M4.3.2 (Released) → M4.3.2.1 (Released) → M4.3.2.2 (Released)
+                  → M4.3.3 (Awaiting approval and preflight)
                   → M4.3.4 (Requires M4.3.3)
                   → M4.3.5 (Requires M4.3.4)
 ```
+
+## Mandatory M4.3.3 preflight
+
+After owner authorization and before implementation, verify rootless Docker
+on WSL2 ARM64. Record host and image architectures, startup and command
+execution for python:3.12-slim, alpine:3.21 and node:22-slim. Run
+`VISHWAKARMA_DOCKER_TEST=1 uv run pytest` in the isolated Linux environment.
+Record skips, cleanup and any emulation. Resolve compatibility failures before proceeding.
+
+## Release blocker and technical debt
+
+- **Open governance issue, blocks next release.** AGENTS.md uses milestone
+  tags while POL-GIT-006 requires three-part semantic tags prefixed with v.
+  The owner must reconcile the conventions permanently through governance
+  review before the next release. Preserve existing tags. The M4.3.2.2
+  exception expired and cannot be reused.
+- **Secret prevention.** Root `.env` lacks ignore coverage. Only config
+  and infrastructure/triveni have explicit entries. Track a separate fix
+  and verify with `git check-ignore -v .env` without exposing contents.
+- **CI maintenance.** Review Node 20 action deprecation and forced Node 24
+  execution, and the unsupported setup-uv `enable` input. Validate corrected
+  action versions and inputs on both test and secret-scan jobs.
 
 ## Acceptance Gates
 
