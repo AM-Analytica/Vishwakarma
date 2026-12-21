@@ -5,6 +5,10 @@
 
 ## Current Milestone
 
+**M4.3.2.2** — Local Codex workflow validation, documentation only.
+Branch `docs/4.3.2.2-codex-validation` from `5c8bc2e0f506d1ea8ab15d33de7c5f0f4bbf5de0`.
+See [validation evidence](validation/codex-workflow-validation.md).
+
 **M4.3.2** — Released. `milestone-4.3.2` tag on `ae6dbf2`.
 **M4.3.2.1** — Released. `milestone-4.3.2.1` tag on `036929e`.
 **Development ownership transitioning to ChatGPT/Codex.** Hermes remains available for independent validation and local infrastructure testing.
@@ -27,7 +31,8 @@
 |----|--------|------|--------|
 | #2 | milestone/2.3-maya-triveni | — | OPEN (stale) |
 
-No active development PR. Development ownership transitioning to ChatGPT/Codex.
+The [M4.3.2.2 branch PR](https://github.com/AM-Analytica/Vishwakarma/pulls?q=head%3Adocs%2F4.3.2.2-codex-validation)
+tracks the final commit, CI and human review after publication.
 
 ## Regression Baseline
 
@@ -54,7 +59,7 @@ Docker integration: `VISHWAKARMA_DOCKER_TEST=1 uv run pytest` → 575 passed, 4 
 
 ## Next Authorized Action
 
-M4.3.2.1 released. Development ownership transitioning to ChatGPT/Codex.
+Publish M4.3.2.2 as a draft PR, verify its head and CI, then stop for human review.
 Hermes remains available for independent validation and local infrastructure testing.
 M4.3.3 not yet authorized — await human authorization.
 
