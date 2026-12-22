@@ -5,13 +5,13 @@
 
 ## Current Milestone
 
-**M4.3.2.2** — Local Codex workflow validation, documentation only.
-Branch `docs/4.3.2.2-codex-validation` from `5c8bc2e0f506d1ea8ab15d33de7c5f0f4bbf5de0`.
-See [validation evidence](validation/codex-workflow-validation.md).
+**M4.3.2.2** — Released via [PR #11](https://github.com/AM-Analytica/Vishwakarma/pull/11).
+See [release and expired exception](../CHANGELOG.md) and
+[workflow evidence](validation/codex-workflow-validation.md).
 
 **M4.3.2** — Released. `milestone-4.3.2` tag on `ae6dbf2`.
 **M4.3.2.1** — Released. `milestone-4.3.2.1` tag on `036929e`.
-**Development ownership transitioning to ChatGPT/Codex.** Hermes remains available for independent validation and local infrastructure testing.
+Codex validated the Windows development and WSL testing workflow through PR creation.
 
 ## Release Tags
 
@@ -24,6 +24,7 @@ See [validation evidence](validation/codex-workflow-validation.md).
 | milestone-4.3.1 | `0f9cadf` | Released |
 | milestone-4.3.2 | `ae6dbf2` | Released |
 | milestone-4.3.2.1 | `036929e` | Released |
+| milestone-4.3.2.2 | `169ed6c` | Released |
 
 ## Active PR
 
@@ -31,13 +32,13 @@ See [validation evidence](validation/codex-workflow-validation.md).
 |----|--------|------|--------|
 | #2 | milestone/2.3-maya-triveni | — | OPEN (stale) |
 
-The [M4.3.2.2 branch PR](https://github.com/AM-Analytica/Vishwakarma/pulls?q=head%3Adocs%2F4.3.2.2-codex-validation)
-tracks the final commit, CI and human review after publication.
+The [closure PR](https://github.com/AM-Analytica/Vishwakarma/pulls?q=head%3Adocs%2F4.3.2.2-closure)
+tracks the documentation head and review for `docs/4.3.2.2-closure`.
 
 ## Regression Baseline
 
 `uv run pytest -q` → 530 passed, 49 skipped, 0 failures.
-Docker integration: `VISHWAKARMA_DOCKER_TEST=1 uv run pytest` → 575 passed, 4 skipped.
+Historical Docker baseline only (575 passed, 4 skipped). ARM64 validation is pending.
 
 ## Sandbox Implementation Status
 
@@ -55,11 +56,12 @@ Docker integration: `VISHWAKARMA_DOCKER_TEST=1 uv run pytest` → 575 passed, 4 
 
 ## Blockers
 
-- None currently active.
+- [Tag naming conflict](ROADMAP.md#release-blocker-and-technical-debt) blocks the next release.
+- M4.3.3 requires owner authorization and ARM64 Docker preflight.
 
 ## Next Authorized Action
 
-Publish M4.3.2.2 as a draft PR, verify its head and CI, then stop for human review.
+Await owner review of the closure documentation. The tag exception has expired.
 Hermes remains available for independent validation and local infrastructure testing.
 M4.3.3 not yet authorized — await human authorization.
 
