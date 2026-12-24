@@ -37,6 +37,10 @@ actions:
     requires: [agent_id, task_id, path, sandbox_id, correlation_id]
     requires_resource: true
     requires_approval: true
+  sandbox.transfer:
+    description: "Transfer generated files into a bound sandbox"
+    requires: [agent_id, task_id, path, sandbox_id, correlation_id]
+    requires_resource: true
   code.execute:
     description: "Execute code or shell commands in a sandbox"
     requires: [agent_id, command]
@@ -179,6 +183,8 @@ agents:
         - action: sandbox.cancel
           resource: worktree
         - action: sandbox.apply
+          resource: worktree
+        - action: sandbox.transfer
           resource: worktree
         - action: git.branch.create
         - action: git.commit

@@ -12,7 +12,7 @@ Three components form the foundation:
 |-----------|------|-------------|
 | **Brahma** | Orchestrator | The central LangGraph orchestrator. Executes a sequential workflow: Maya → Hanuman → Final State. |
 | **Maya** | Design Agent | Mock agent or LLM-powered agent. Receives a requirement, returns an implementation plan. |
-| **Hanuman** | Coding Agent | Mock agent. Receives Maya's plan, returns a predefined implementation result. |
+| **Hanuman** | Coding Agent | Mock agent for deterministic runs, or functional governed agent that turns Maya's plan into tested files. |
 
 ### Architecture
 
@@ -44,6 +44,9 @@ vishwakarma "Build a calculator"
 
 # Use the LLM-powered Maya (requires OPENROUTER_API_KEY)
 vishwakarma --maya llm "Build a calculator"
+
+# Use functional Hanuman against an existing repository (real model is opt-in)
+vishwakarma --hanuman functional --target-repo C:\path\to\repo "Build a calculator"
 
 # Or as a module
 uv run python -m vishwakarma "Build a calculator"

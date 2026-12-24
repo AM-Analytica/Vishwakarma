@@ -20,6 +20,7 @@ from typing import Optional
 from .agents.base import AgentBackend
 from .agents.maya import MayaAgent
 from .agents.hanuman import HanumanAgent
+from .agents.functional_hanuman import FunctionalHanumanAgent
 from .agents.triveni_maya import TriveniMayaAgent
 from .graph import Brahma
 from .triveni import EmbeddedTriveni, ProfileRegistry
@@ -33,6 +34,10 @@ from .dharma.approval import ApprovalManager
 from .dharma.exceptions import DharmaError
 from .dharma.loader import PolicyLoader
 from .dharma.interfaces import PolicyContext
+from .dharma.governed_sandbox import GovernedSandbox
+from .sandbox.docker_backend import DockerSandboxBackend
+from .sandbox.models import SandboxConfig
+from .workspace import WorktreeManager, Workspace
 
 
 class GovernedBrahma:
@@ -105,6 +110,9 @@ class GovernedBrahma:
         task_id: Optional[str] = None,
         repository_id: str = "",
         workspace_root: str = "",
+        hanuman_mode: str = "mock",
+        target_repo: Optional[str] = None,
+        approval_provider=None,
     ) -> Brahma:
         """Create a governed Brahma orchestrator.
 
@@ -134,9 +142,15 @@ class GovernedBrahma:
             )
 
         # Mock mode — no LLM, no governance needed
+        coding_agent = self._create_hanuman(
+            hanuman_mode=hanuman_mode,
+            target_repo=target_repo,
+            approval_provider=approval_provider,
+        )
+
         if maya_mode == "mock":
             design_agent: AgentBackend = MayaAgent()
-            return Brahma(design_agent=design_agent, coding_agent=HanumanAgent())
+            return Brahma(design_agent=design_agent, coding_agent=coding_agent)
 
         # Governed Triveni mode — MANDATORY governance
         if maya_mode == "triveni":
@@ -177,9 +191,66 @@ class GovernedBrahma:
                 profile="architect",
             )
 
-            return Brahma(design_agent=design_agent, coding_agent=HanumanAgent())
+            return Brahma(design_agent=design_agent, coding_agent=coding_agent)
 
         raise DharmaError(f"Unknown maya mode: {maya_mode}")
+
+    def _create_hanuman(self, *, hanuman_mode: str, target_repo: Optional[str], approval_provider):
+        if hanuman_mode == "mock":
+            return HanumanAgent()
+        if hanuman_mode != "functional" or not target_repo:
+            raise DharmaError("Functional Hanuman requires an existing --target-repo")
+
+        manager = WorktreeManager(target_repo)
+        backend = DockerSandboxBackend()
+        raw_gateway = EmbeddedTriveni(profile_registry=ProfileRegistry())
+        repository_id = str(__import__("pathlib").Path(target_repo).resolve())
+        if self._identity_registry.get_agent("hanuman") is None:
+            self._identity_registry.register_agent(AgentIdentity("hanuman", autonomy_level=1))
+        self._identity_registry.register_repository(RepositoryIdentity(repository_id))
+        services: dict[str, tuple] = {}
+
+        def gateway_factory(workspace: Workspace):
+            task = self._identity_registry.create_task(
+                agent_id="hanuman", repository_id=repository_id,
+                workspace_root=workspace.path,
+            )
+            governed_gateway = GovernedTriveniGateway(
+                gateway=raw_gateway, evaluator=self._evaluator,
+                audit_logger=self._audit, agent_id="hanuman",
+                task_id=task.task_id, repository_id=repository_id,
+            )
+            services[workspace.path] = (task, governed_gateway)
+            return governed_gateway
+
+        def session_factory(workspace: Workspace):
+            task, _ = services[workspace.path]
+            capability = self._capability_issuer.issue(
+                self._identity_registry.get_agent("hanuman"), task,
+                frozenset({
+                    "sandbox.create", "sandbox.transfer", "sandbox.execute",
+                    "sandbox.inspect", "sandbox.cancel", "sandbox.apply",
+                    "code.execute", "file.write",
+                }), frozenset({"coding"}), frozenset({"worktree"}),
+            )
+            policy_gateway = DharmaGateway(
+                self._evaluator, self._audit,
+                approval_validator=self._approval_manager.validate_evidence,
+                approval_consumer=self._approval_manager.consume,
+            )
+            return GovernedSandbox(
+                gateway=policy_gateway, backend=backend,
+                identities=self._identity_registry,
+                issuer=self._capability_issuer, capability=capability,
+                manager=manager,
+                config=SandboxConfig("conservative", "python:3.12-slim", task.task_id),
+            )
+
+        return FunctionalHanumanAgent(
+            gateway=None, gateway_factory=gateway_factory,
+            worktree_manager=manager, session_factory=session_factory,
+            approval_provider=approval_provider,
+        )
 
     def get_policy_context(
         self,

@@ -6,7 +6,7 @@ with real implementations without changing the orchestration logic.
 AgentResult provides a structured return that conveys success or failure.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
 
@@ -26,6 +26,7 @@ class AgentResult:
     success: bool
     output: str
     error: str | None = None
+    metadata: dict = field(default_factory=dict)
 
 
 @runtime_checkable

@@ -4,7 +4,7 @@ The WorkflowState is the shared state that flows through the Brahma
 orchestrator graph. Each node reads from and writes to this state.
 """
 
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 
 class WorkflowState(TypedDict):
@@ -26,3 +26,6 @@ class WorkflowState(TypedDict):
     status: str
     error: str
     failed_agent: str
+    artifacts: NotRequired[list[str]]
+    test_results: NotRequired[str]
+    failure_details: NotRequired[str]

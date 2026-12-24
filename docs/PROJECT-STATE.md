@@ -5,7 +5,8 @@
 
 ## Current Milestone
 
-**M4.3.3** — Owner approved WP01–WP06 and AC01–AC17. See [implementation evidence](validation/m4.3.3.md).
+**M5.0** — Functional Hanuman MVP implementation is in progress on `feat/5.0-hanuman-mvp`.
+M4.3.3 implementation is complete and release pending; see [implementation evidence](validation/m4.3.3.md).
 
 **M4.3.2.2** — Formally closed after [PR #13](https://github.com/AM-Analytica/Vishwakarma/pull/13) merged at `b63943b`. Released via [PR #11](https://github.com/AM-Analytica/Vishwakarma/pull/11).
 See [release and expired exception](../CHANGELOG.md) and
@@ -39,7 +40,7 @@ tracks the review head for `feat/4.3.3-governed-sandbox-integration`.
 
 ## Regression Baseline
 
-`uv run pytest -q` → 530 passed, 49 skipped, 0 failures.
+`uv run pytest -q` → baseline 530 passed, 49 skipped, 0 failures before M5.0 changes.
 ARM64 preflight passed with 575 passed and 4 skipped. See the milestone evidence for current results.
 
 ## Sandbox Implementation Status
@@ -59,16 +60,16 @@ ARM64 preflight passed with 575 passed and 4 skipped. See the milestone evidence
 ## Blockers
 
 - [Tag naming conflict](ROADMAP.md#release-blocker-and-technical-debt) blocks the next release.
-- [Issue #12](https://github.com/AM-Analytica/Vishwakarma/issues/12) requires permanent resolution before release.
+- [Issue #12](https://github.com/AM-Analytica/Vishwakarma/issues/12) requires permanent resolution before release; it is not an M5.0 implementation blocker.
 
 ## Next Authorized Action
 
-Await human review of M4.3.3. The M4.3.2.2 tag exception has expired.
+Complete M5.0 validation, then submit the feature branch PR for human review. Do not merge or tag.
 
 ## Deferred Work
 
 | Item | Milestone | Status |
 |------|-----------|--------|
 | Independent watchdog (C-22) | M4.3.4 | Not authorized |
-| Functional Hanuman | Later | Not authorized |
+| Functional Hanuman | M5.0 | In progress |
 | Cloud execution | Future | Not authorized |

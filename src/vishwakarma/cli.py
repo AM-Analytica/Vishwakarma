@@ -61,6 +61,16 @@ def main(argv=None):
         default=False,
         help="Enable governed execution with Dharma enforcement.",
     )
+    parser.add_argument(
+        "--hanuman",
+        choices=["mock", "functional"],
+        default="mock",
+        help="Hanuman coding backend. functional requires --target-repo and governed services.",
+    )
+    parser.add_argument(
+        "--target-repo",
+        help="Existing Git repository for functional Hanuman worktree execution.",
+    )
     args = parser.parse_args(argv)
 
     if args.maya == "llm" and not args.dev_mode:
@@ -88,6 +98,8 @@ def main(argv=None):
                 maya_mode="triveni",
                 agent_id="maya",
                 repository_id="AM-Analytica/Vishwakarma",
+                hanuman_mode=args.hanuman,
+                target_repo=args.target_repo,
             )
             result = brahma.run(args.requirement)
             _print_result(result, brahma)
@@ -104,7 +116,24 @@ def main(argv=None):
         design_agent = LLMMayaAgent()
     else:
         design_agent = MayaAgent()
-    brahma = Brahma(design_agent=design_agent, coding_agent=HanumanAgent())
+    if args.hanuman == "functional":
+        from .governed import GovernedBrahma
+        try:
+            brahma = GovernedBrahma().create_orchestrator(
+                args.requirement,
+                maya_mode="mock" if args.maya == "mock" else "triveni",
+                hanuman_mode="functional",
+                target_repo=args.target_repo,
+                repository_id=args.target_repo or "",
+            )
+        except Exception as exc:
+            return {
+                "requirement": args.requirement, "status": "failed",
+                "error": f"Functional Hanuman setup failed: {type(exc).__name__}",
+                "plan": "", "implementation": "", "failed_agent": "hanuman",
+            }
+    else:
+        brahma = Brahma(design_agent=design_agent, coding_agent=HanumanAgent())
     result = brahma.run(args.requirement)
 
     print("=== Vishwakarma — Brahma Orchestration ===\n")

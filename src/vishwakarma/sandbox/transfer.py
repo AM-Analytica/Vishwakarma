@@ -92,6 +92,26 @@ def snapshot(root: Path, names: tuple[str, ...], limit: int) -> bytes:
     return output.getvalue()
 
 
+def archive_files(files: dict[str, bytes]) -> bytes:
+    """Create a bounded regular-file archive from generated in-memory files."""
+    names = tuple(files)
+    validate_names(names)
+    total = 0
+    output = io.BytesIO()
+    with tarfile.open(fileobj=output, mode="w", format=tarfile.USTAR_FORMAT) as archive:
+        for name, data in files.items():
+            if not isinstance(data, bytes) or len(data) > MAX_FILE:
+                raise ValueError("Unsafe or oversized generated file")
+            total += len(data)
+            if total > MAX_TOTAL:
+                raise ValueError("Generated files exceed size limit")
+            entry = tarfile.TarInfo(name)
+            entry.size = len(data)
+            entry.mode = 0o600
+            archive.addfile(entry, io.BytesIO(data))
+    return output.getvalue()
+
+
 def unpack(data: bytes, names: tuple[str, ...]) -> dict[str, bytes]:
     """Parse regular USTAR records only. Never extract an archive onto the host."""
     validate_names(names)
