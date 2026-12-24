@@ -21,6 +21,13 @@ def _print_result(result, brahma=None):
         print(f"Hanuman's Implementation:\n{result['implementation']}\n")
     if result.get("error"):
         print(f"Error: {result['error']}\n")
+    if result.get("delivery"):
+        delivery = result["delivery"]
+        print(f"Delivery: {delivery.get('status', 'unknown')}\n")
+        if delivery.get("pr_url"):
+            print(f"Pull request: {delivery['pr_url']}\n")
+        if delivery.get("commit_sha"):
+            print(f"Commit: {delivery['commit_sha']}\n")
     print("=== Workflow Complete ===")
 
 
@@ -145,6 +152,13 @@ def main(argv=None):
         print(f"Hanuman's Implementation:\n{result['implementation']}\n")
     if result.get("error"):
         print(f"Error: {result['error']}\n")
+    if result.get("delivery"):
+        delivery = result["delivery"]
+        print(f"Delivery: {delivery.get('status', 'unknown')}\n")
+        if delivery.get("pr_url"):
+            print(f"Pull request: {delivery['pr_url']}\n")
+        if delivery.get("commit_sha"):
+            print(f"Commit: {delivery['commit_sha']}\n")
     usage = getattr(design_agent, "last_usage", None)
     if usage:
         if isinstance(usage, dict):

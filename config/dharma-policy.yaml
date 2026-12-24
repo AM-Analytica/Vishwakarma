@@ -124,7 +124,7 @@ resources:
     values: [main, "protected/**"]
   feature_refs:
     type: "git_ref"
-    values: ["milestone/**", "fix/**", "docs/**"]
+    values: ["milestone/**", "fix/**", "docs/**", "feat/**", "task/**"]
   master_credentials:
     type: "credential"
     names: [OPENROUTER_API_KEY, TRIVENI_MASTER_KEY]

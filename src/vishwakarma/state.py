@@ -29,3 +29,7 @@ class WorkflowState(TypedDict):
     artifacts: NotRequired[list[str]]
     test_results: NotRequired[str]
     failure_details: NotRequired[str]
+    workspace: NotRequired[str]
+    branch: NotRequired[str]
+    target_repo: NotRequired[str]
+    delivery: NotRequired[dict]
