@@ -87,12 +87,19 @@ class Brahma:
         try:
             result = self.coding_agent.run(state["plan"], dict(state))
             if result.success:
-                return {"implementation": result.output, "status": "completed"}
+                update = {"implementation": result.output, "status": "completed"}
+                if result.metadata:
+                    update.update({
+                        key: value for key, value in result.metadata.items()
+                        if key in {"artifacts", "test_results", "failure_details"}
+                    })
+                return update
             return {
                 "implementation": "",
                 "status": "failed",
                 "error": result.error or "Hanuman agent failed without error message",
                 "failed_agent": "hanuman",
+                "failure_details": result.metadata.get("failure_details", ""),
             }
         except Exception as e:
             return {

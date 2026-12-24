@@ -9,7 +9,7 @@ from pathlib import Path
 from ..sandbox.interfaces import ExecutionSandbox
 from ..sandbox.models import ExecutionRequest, SandboxConfig
 from ..sandbox.profiles import get_profile
-from ..sandbox.transfer import publish, safe_name, snapshot, unpack, validate_names
+from ..sandbox.transfer import archive_files, publish, safe_name, snapshot, unpack, validate_names
 from ..workspace import WorktreeManager
 from .capability import Capability, CapabilityIssuer
 from .gateway import DharmaGateway
@@ -98,17 +98,21 @@ class GovernedSandbox:
         try:
             with self._authorized(self._request("sandbox.create")):
                 profile = get_profile(self._config.profile_name)
-                validate_names(sources)
-                self._manager.verify_sources(self._task.workspace_root, sources)
-                data = snapshot(Path(self._task.workspace_root), sources, profile.workspace_tmpfs_bytes)
+                if sources:
+                    validate_names(sources)
+                    self._manager.verify_sources(self._task.workspace_root, sources)
+                    data = snapshot(Path(self._task.workspace_root), sources, profile.workspace_tmpfs_bytes)
+                else:
+                    data = None
                 self._handle = self._backend.create_sandbox(self._config)
                 if self._handle.task_id != self._task.task_id:
                     self._handle = None
                     raise PermissionError("Invalid sandbox owner")
-                self._backend.transfer_archive(self._handle, sources, data)
-                restored = self._backend.transfer_archive(self._handle, sources)
-                if unpack(restored, sources) != unpack(data, sources):
-                    raise ValueError("Source verification failed")
+                if sources:
+                    self._backend.transfer_archive(self._handle, sources, data)
+                    restored = self._backend.transfer_archive(self._handle, sources)
+                    if unpack(restored, sources) != unpack(data, sources):
+                        raise ValueError("Source verification failed")
         except Exception:
             self.close()
             raise
@@ -124,6 +128,15 @@ class GovernedSandbox:
                 if result.exit_code or result.timed_out or result.oom_killed or result.cancelled:
                     self._gateway.record_outcome(self._request("sandbox.execute"), "execution_failed")
                 return result
+
+    def load_files(self, files: dict[str, bytes]) -> None:
+        """Load generated files into the isolated sandbox through Dharma."""
+        names = tuple(files)
+        validate_names(names)
+        data = archive_files(files)
+        digest = hashlib.sha256(data).hexdigest()
+        with self._authorized(self._request("sandbox.transfer", correlation_id=digest)):
+            self._backend.transfer_archive(self._handle, names, data)
 
     def inspect(self):
         with self._authorized(self._request("sandbox.inspect")):

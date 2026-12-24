@@ -66,7 +66,7 @@ class TestReferencePolicy:
             "enforcement.bypass", "self.elevate", "pr.merge",
             "git.push.force", "repo.settings.modify",
             "sandbox.create", "sandbox.execute", "sandbox.cancel",
-            "sandbox.destroy", "sandbox.inspect", "sandbox.apply",
+            "sandbox.destroy", "sandbox.inspect", "sandbox.apply", "sandbox.transfer",
         }
         assert set(loaded_policy.actions.keys()) == expected
 
