@@ -247,12 +247,8 @@ class ApprovalManager:
         """
         with self._lock:
             for req_id, stored_ev in self._evidence.items():
-                if (stored_ev.agent_id == ev.agent_id
-                        and stored_ev.task_id == ev.task_id
-                        and stored_ev.action == ev.action
-                        and stored_ev.operation_digest == ev.operation_digest
-                        and not stored_ev.consumed
-                        and req_id not in self._revoked):
+                if (stored_ev == ev and not ev.is_expired() and not ev.revoked
+                        and not ev.consumed and req_id not in self._revoked):
                     # Mark as consumed
                     self._evidence[req_id] = ApprovalEvidence(
                         agent_id=stored_ev.agent_id,

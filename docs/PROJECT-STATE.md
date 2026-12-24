@@ -5,7 +5,9 @@
 
 ## Current Milestone
 
-**M4.3.2.2** — Released via [PR #11](https://github.com/AM-Analytica/Vishwakarma/pull/11).
+**M4.3.3** — Owner approved WP01–WP06 and AC01–AC17. See [implementation evidence](validation/m4.3.3.md).
+
+**M4.3.2.2** — Formally closed after [PR #13](https://github.com/AM-Analytica/Vishwakarma/pull/13) merged at `b63943b`. Released via [PR #11](https://github.com/AM-Analytica/Vishwakarma/pull/11).
 See [release and expired exception](../CHANGELOG.md) and
 [workflow evidence](validation/codex-workflow-validation.md).
 
@@ -32,13 +34,13 @@ Codex validated the Windows development and WSL testing workflow through PR crea
 |----|--------|------|--------|
 | #2 | milestone/2.3-maya-triveni | — | OPEN (stale) |
 
-The [closure PR](https://github.com/AM-Analytica/Vishwakarma/pulls?q=head%3Adocs%2F4.3.2.2-closure)
-tracks the documentation head and review for `docs/4.3.2.2-closure`.
+The [M4.3.3 PR](https://github.com/AM-Analytica/Vishwakarma/pulls?q=head%3Afeat%2F4.3.3-governed-sandbox-integration)
+tracks the review head for `feat/4.3.3-governed-sandbox-integration`.
 
 ## Regression Baseline
 
 `uv run pytest -q` → 530 passed, 49 skipped, 0 failures.
-Historical Docker baseline only (575 passed, 4 skipped). ARM64 validation is pending.
+ARM64 preflight passed with 575 passed and 4 skipped. See the milestone evidence for current results.
 
 ## Sandbox Implementation Status
 
@@ -57,21 +59,16 @@ Historical Docker baseline only (575 passed, 4 skipped). ARM64 validation is pen
 ## Blockers
 
 - [Tag naming conflict](ROADMAP.md#release-blocker-and-technical-debt) blocks the next release.
-- M4.3.3 requires owner authorization and ARM64 Docker preflight.
+- [Issue #12](https://github.com/AM-Analytica/Vishwakarma/issues/12) requires permanent resolution before release.
 
 ## Next Authorized Action
 
-Await owner review of the closure documentation. The tag exception has expired.
-Hermes remains available for independent validation and local infrastructure testing.
-M4.3.3 not yet authorized — await human authorization.
+Await human review of M4.3.3. The M4.3.2.2 tag exception has expired.
 
 ## Deferred Work
 
 | Item | Milestone | Status |
 |------|-----------|--------|
-| Dharma sandbox integration | M4.3.3 | Not authorized |
-| Source snapshot transfer | M4.3.3 | Not authorized |
-| Artifact validation (POC-17) | M4.3.3 | Not authorized |
 | Independent watchdog (C-22) | M4.3.4 | Not authorized |
 | Functional Hanuman | Later | Not authorized |
 | Cloud execution | Future | Not authorized |

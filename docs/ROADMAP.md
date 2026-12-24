@@ -29,13 +29,13 @@
 
 | Milestone | Branch | Status | Acceptance |
 |-----------|--------|--------|------------|
-| M4.3.2.2 closure | docs/4.3.2.2-closure | Pending review | Owner accepts release documentation |
+| M4.3.2.2 closure | docs/4.3.2.2-closure | Closed | [PR #13](https://github.com/AM-Analytica/Vishwakarma/pull/13) merged and verified |
+| M4.3.3 | feat/4.3.3-governed-sandbox-integration | Authorized | [Governed sandbox, WorktreeManager, transfers and POC-17](validation/m4.3.3.md) |
 
 ## Upcoming (Not Authorized)
 
 | Milestone | Dependencies | Scope |
 |-----------|-------------|-------|
-| M4.3.3 | M4.3.2 accepted + M4.3.2.1 + mandatory ARM64 Docker preflight | Dharma + WorkspaceManager integration, source transfer, artifact validation (POC-17) |
 | M4.3.4 | M4.3.3 | Independent watchdog (C-22), durable lifecycle recovery |
 | M4.3.5 | M4.3.4 | Security acceptance, adversarial testing |
 
@@ -43,7 +43,7 @@
 
 ```
 M4.3.2 (Released) → M4.3.2.1 (Released) → M4.3.2.2 (Released)
-                  → M4.3.3 (Awaiting approval and preflight)
+                  → M4.3.3 (Approved, ARM64 preflight passed)
                   → M4.3.4 (Requires M4.3.3)
                   → M4.3.5 (Requires M4.3.4)
 ```

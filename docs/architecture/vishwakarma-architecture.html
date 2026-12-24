@@ -305,8 +305,21 @@
       </div>
     </div>
 
+    <section class="card">
+      <h3>M4.3.3 governed task execution</h3>
+      <pre style="white-space:pre-wrap;color:#cbd5e1;line-height:1.8">
+Trusted orchestration → GovernedSandbox → DharmaGateway → Policy + audit
+                              ↓
+WorktreeManager → tracked source snapshot → ExecutionSandbox
+                              ↓
+DockerSandboxBackend → WslDockerAdapter → rootless Docker /workspace
+                              ↓
+Untrusted archive → POC-17 validation → human approval + Dharma
+                              ↓
+Private staging → atomic directory publication → managed worktree</pre>
+    </section>
     <p class="footer">
-      Vishwakarma • Sankalp se srishti. Ideas to inception. • Milestone 2.2.1 — edfb6db
+      Vishwakarma • Sankalp se srishti. Ideas to inception. • M4.3.3
     </p>
   </div>
 </body>

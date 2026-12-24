@@ -55,11 +55,13 @@ class DharmaGateway:
         audit_logger: AuditLogger,
         *,
         approval_validator: Optional[Callable[[ApprovalEvidence], bool]] = None,
+        approval_consumer: Optional[Callable[[ApprovalEvidence], bool]] = None,
         budget_enforcer: Optional[BudgetEnforcer] = None,
     ):
         self._evaluator = evaluator
         self._audit = audit_logger
         self._approval_validator = approval_validator
+        self._approval_consumer = approval_consumer
         self._budget_enforcer = budget_enforcer
 
     def authorize(
@@ -143,6 +145,18 @@ class DharmaGateway:
                         policy_version=policy_version,
                     )
 
+            if decision.allowed and request.action == "sandbox.apply":
+                evidence = request.approval_evidence
+                if (not action_def.requires_approval or evidence is None
+                        or evidence.task_id != context.task_id
+                        or evidence.repository_id != context.repository_id
+                        or evidence.resource != request.resource
+                        or evidence.is_expired() or evidence.revoked or evidence.consumed
+                        or self._approval_consumer is None or not self._approval_consumer(evidence)):
+                    decision = AuthorizationDecision.deny(
+                        reason_code="artifact_approval_invalid", policy_version=policy_version,
+                    )
+
             # 3b. Budget prerequisite
             if decision.allowed:
                 agent_def = self._evaluator.policy.agents.get(request.agent_id)
@@ -152,7 +166,12 @@ class DharmaGateway:
                         or agent_def.max_cost_microdollars is not None
                     )
                 )
-                if has_budget:
+                # Sandbox operations use backend resource admission, not LLM token reservations.
+                bound_execution = (request.action in ("code.execute", "file.write") and request.sandbox_id
+                                   and request.sandbox_id == context.sandbox_id
+                                   and ("sandbox.execute" if request.action == "code.execute"
+                                        else "sandbox.apply") in context.sandbox_actions)
+                if has_budget and not request.action.startswith("sandbox.") and not bound_execution:
                     if self._budget_enforcer is None:
                         decision = AuthorizationDecision.deny(
                             reason_code="budget_enforcer_unavailable",
@@ -202,3 +221,14 @@ class DharmaGateway:
             )
 
         return decision
+
+    def record_outcome(self, request: AuthorizationRequest, outcome: str) -> None:
+        """Persist a result without logging command arguments or artifact contents."""
+        self._audit.create_and_log(
+            agent_id=request.agent_id, action=request.action,
+            decision="allow" if outcome == "completed" else "deny",
+            decision_reason=outcome, action_target=request.sandbox_id or request.resource,
+            task_id=request.task_id, workflow_id=request.workflow_id,
+            correlation_id=request.correlation_id,
+            policy_version=self._evaluator.policy.policy_version,
+        )

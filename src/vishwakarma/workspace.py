@@ -131,7 +131,9 @@ class WorktreeManager:
         self._reject_if_vishwakarma(target)
 
         self._target_repo = str(target)
-        self._workspace_dir = Path(workspace_dir) if workspace_dir else None
+        self._issued_worktrees: dict[str, Workspace] = {}
+        self._sandbox_owners: dict[str, str] = {}
+        self._workspace_dir = Path(workspace_dir).absolute() if workspace_dir else None
 
     def _reject_if_vishwakarma(self, target: Path) -> None:
         """Reject if the target is Vishwakarma's own repository.
@@ -240,18 +242,48 @@ class WorktreeManager:
         worktree_path = base_dir / branch_name.replace("/", "-")
 
         result = self._run_git([
-            "worktree", "add", "-b", branch_name, str(worktree_path)
+            "-c", f"core.hooksPath={os.devnull}", "worktree", "add", "-b", branch_name, str(worktree_path)
         ])
         if result.returncode != 0:
             raise WorktreeCreationError(
                 f"Failed to create worktree: {result.stderr.strip() or result.stdout.strip()}"
             )
 
-        return Workspace(
+        workspace = Workspace(
             path=str(worktree_path),
             branch=branch_name,
             target_repo=self._target_repo,
         )
+        self._issued_worktrees[workspace.path] = workspace
+        return workspace
+
+    def verify_workspace(self, root: str) -> Workspace:
+        """Only accept this manager's worktrees still attached to the expected repository."""
+        workspace = self._issued_worktrees.get(root)
+        if workspace is None or Path(root).resolve() != Path(root):
+            raise InvalidTargetRepositoryError("Unknown task worktree")
+        result = self._run_git(
+            ["rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel",
+             "--symbolic-full-name", "HEAD"], cwd=root,
+        )
+        lines = result.stdout.splitlines()
+        if (result.returncode or len(lines) != 3
+                or Path(lines[0]).resolve() != Path(self._target_repo, ".git").resolve()
+                or Path(lines[1]).resolve() != Path(root)
+                or lines[2] != "refs/heads/" + workspace.branch):
+            raise InvalidTargetRepositoryError("Worktree identity changed")
+        return workspace
+
+    def bind_sandbox(self, root: str, task_id: str) -> None:
+        """Reserve a worktree for a single task for its managed lifetime."""
+        if self._sandbox_owners.setdefault(root, task_id) != task_id:
+            raise InvalidTargetRepositoryError("Worktree already bound to another task")
+
+    def verify_sources(self, root: str, names: tuple[str, ...]) -> None:
+        """Limit snapshots to explicitly selected Git-tracked paths."""
+        result = self._run_git(["--literal-pathspecs", "ls-files", "-z", "--", *names], cwd=root)
+        if result.returncode or set(result.stdout.split("\0")[:-1]) != set(names):
+            raise InvalidTargetRepositoryError("Source is not tracked by the task repository")
 
     def has_uncommitted_changes(self, workspace: Workspace) -> bool:
         """Check if a workspace has uncommitted (dirty working tree) changes.
@@ -351,6 +383,8 @@ class WorktreeManager:
             raise CleanupError(
                 f"Failed to remove worktree: {result.stderr.strip() or result.stdout.strip()}"
             )
+        self._issued_worktrees.pop(workspace.path, None)
+        self._sandbox_owners.pop(workspace.path, None)
 
         # Delete the task branch -- safe by default, force only if requested
         branch_delete_flag = "-D" if (force_branch and force) else "-d"

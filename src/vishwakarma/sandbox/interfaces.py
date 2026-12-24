@@ -152,6 +152,11 @@ class ExecutionSandbox(Protocol):
     - Use targeted cleanup (never global prune).
     """
 
+    def transfer_archive(self, handle: SandboxHandle, names: tuple[str, ...],
+                         source: bytes | None = None) -> bytes:
+        """Import a trusted snapshot or export a bounded untrusted archive."""
+        ...
+
     def discover_capabilities(self) -> SandboxCapabilities:
         """Discover backend capabilities before executing workloads.
 
