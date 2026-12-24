@@ -120,7 +120,8 @@ class FunctionalHanumanAgent:
                 True,
                 self._report(files, result, workspace, corrections),
                 metadata={"artifacts": list(files), "test_results": details,
-                          "workspace": workspace.path, "corrections": corrections},
+                          "workspace": workspace.path, "branch": workspace.branch,
+                          "target_repo": workspace.target_repo, "corrections": corrections},
             )
         except Exception as exc:
             return AgentResult(

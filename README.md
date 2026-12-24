@@ -48,6 +48,9 @@ vishwakarma --maya llm "Build a calculator"
 # Use functional Hanuman against an existing repository (real model is opt-in)
 vishwakarma --hanuman functional --target-repo C:\path\to\repo "Build a calculator"
 
+# Functional mode pauses for a human to approve generated artifacts before publication.
+# Git delivery remains a governed control-plane operation; no protected-branch push or merge is performed.
+
 # Or as a module
 uv run python -m vishwakarma "Build a calculator"
 ```

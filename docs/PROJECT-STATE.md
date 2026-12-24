@@ -5,8 +5,9 @@
 
 ## Current Milestone
 
-**M5.0** — Functional Hanuman MVP implementation is in progress on `feat/5.0-hanuman-mvp`.
-M4.3.3 implementation is complete and release pending; see [implementation evidence](validation/m4.3.3.md).
+**M5.1** — Git Delivery Integration MVP is implemented on `feat/5.1-git-delivery-mvp`.
+M5.0 Functional Hanuman is merged through PR #15. M4.3.3 implementation is complete
+and release pending; see [implementation evidence](validation/m4.3.3.md).
 
 **M4.3.2.2** — Formally closed after [PR #13](https://github.com/AM-Analytica/Vishwakarma/pull/13) merged at `b63943b`. Released via [PR #11](https://github.com/AM-Analytica/Vishwakarma/pull/11).
 See [release and expired exception](../CHANGELOG.md) and
@@ -64,12 +65,12 @@ ARM64 preflight passed with 575 passed and 4 skipped. See the milestone evidence
 
 ## Next Authorized Action
 
-Complete M5.0 validation, then submit the feature branch PR for human review. Do not merge or tag.
+Complete M5.1 validation, then submit the feature branch PR for human review. Do not merge or tag.
 
 ## Deferred Work
 
 | Item | Milestone | Status |
 |------|-----------|--------|
 | Independent watchdog (C-22) | M4.3.4 | Not authorized |
-| Functional Hanuman | M5.0 | In progress |
+| Functional Hanuman | M5.0 | Merged in PR #15 |
 | Cloud execution | Future | Not authorized |

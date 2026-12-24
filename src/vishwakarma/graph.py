@@ -39,7 +39,7 @@ class Brahma:
         >>> result["implementation"]  # Hanuman's implementation
     """
 
-    def __init__(self, design_agent: AgentBackend, coding_agent: AgentBackend):
+    def __init__(self, design_agent: AgentBackend, coding_agent: AgentBackend, delivery_service=None):
         if not isinstance(design_agent, AgentBackend):
             raise TypeError(
                 f"design_agent must satisfy the AgentBackend protocol, "
@@ -52,6 +52,7 @@ class Brahma:
             )
         self.design_agent = design_agent
         self.coding_agent = coding_agent
+        self.delivery_service = delivery_service
         self.graph = self._build_graph()
 
     def _maya_node(self, state: WorkflowState) -> dict:
@@ -91,7 +92,7 @@ class Brahma:
                 if result.metadata:
                     update.update({
                         key: value for key, value in result.metadata.items()
-                        if key in {"artifacts", "test_results", "failure_details"}
+                        if key in {"artifacts", "test_results", "failure_details", "workspace", "branch", "target_repo", "delivery"}
                     })
                 return update
             return {
@@ -145,9 +146,17 @@ class Brahma:
         """
         if not requirement or not isinstance(requirement, str):
             raise ValueError("requirement must be a non-empty string")
-        return self.graph.invoke({
+        result = self.graph.invoke({
             "requirement": requirement,
             "status": "running",
             "error": "",
             "failed_agent": "",
         })
+        if self.delivery_service is not None and result.get("status") == "completed":
+            delivery = self.delivery_service.deliver_from_workflow(result)
+            result = dict(result)
+            result["delivery"] = delivery.__dict__ if hasattr(delivery, "__dict__") else delivery
+            if not delivery.success:
+                result["status"] = "failed"
+                result["error"] = delivery.error
+        return result

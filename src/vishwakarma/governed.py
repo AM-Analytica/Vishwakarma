@@ -210,6 +210,22 @@ class GovernedBrahma:
         self._identity_registry.register_repository(RepositoryIdentity(repository_id))
         services: dict[str, tuple] = {}
 
+        if approval_provider is None:
+            def approval_provider(_session, request):
+                task = self._identity_registry.get_task(request.task_id)
+                if task is None:
+                    return None
+                print("Generated artifacts are ready for review:")
+                print(f"  approval digest: {request.correlation_id}")
+                answer = input("Authorize publication to the managed worktree? [y/N] ").strip().lower()
+                if answer not in {"y", "yes"}:
+                    return None
+                pending = self._approval_manager.request_approval(
+                    request.agent_id, request.task_id, task.repository_id,
+                    request.action, request.resource, request.canonical_digest(),
+                )
+                return self._approval_manager.approve(pending.request_id, "human-cli")
+
         def gateway_factory(workspace: Workspace):
             task = self._identity_registry.create_task(
                 agent_id="hanuman", repository_id=repository_id,
