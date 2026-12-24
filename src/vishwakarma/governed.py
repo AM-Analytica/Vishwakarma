@@ -38,6 +38,7 @@ from .dharma.governed_sandbox import GovernedSandbox
 from .sandbox.docker_backend import DockerSandboxBackend
 from .sandbox.models import SandboxConfig
 from .workspace import WorktreeManager, Workspace
+from .delivery import GhPullRequestClient, GitDeliveryService
 
 
 class GovernedBrahma:
@@ -142,7 +143,7 @@ class GovernedBrahma:
             )
 
         # Mock mode — no LLM, no governance needed
-        coding_agent = self._create_hanuman(
+        coding_agent, delivery_service = self._create_hanuman(
             hanuman_mode=hanuman_mode,
             target_repo=target_repo,
             approval_provider=approval_provider,
@@ -150,7 +151,7 @@ class GovernedBrahma:
 
         if maya_mode == "mock":
             design_agent: AgentBackend = MayaAgent()
-            return Brahma(design_agent=design_agent, coding_agent=coding_agent)
+            return Brahma(design_agent=design_agent, coding_agent=coding_agent, delivery_service=delivery_service)
 
         # Governed Triveni mode — MANDATORY governance
         if maya_mode == "triveni":
@@ -191,13 +192,13 @@ class GovernedBrahma:
                 profile="architect",
             )
 
-            return Brahma(design_agent=design_agent, coding_agent=coding_agent)
+            return Brahma(design_agent=design_agent, coding_agent=coding_agent, delivery_service=delivery_service)
 
         raise DharmaError(f"Unknown maya mode: {maya_mode}")
 
     def _create_hanuman(self, *, hanuman_mode: str, target_repo: Optional[str], approval_provider):
         if hanuman_mode == "mock":
-            return HanumanAgent()
+            return HanumanAgent(), None
         if hanuman_mode != "functional" or not target_repo:
             raise DharmaError("Functional Hanuman requires an existing --target-repo")
 
@@ -262,11 +263,18 @@ class GovernedBrahma:
                 config=SandboxConfig("conservative", "python:3.12-slim", task.task_id),
             )
 
-        return FunctionalHanumanAgent(
+        agent = FunctionalHanumanAgent(
             gateway=None, gateway_factory=gateway_factory,
             worktree_manager=manager, session_factory=session_factory,
             approval_provider=approval_provider,
         )
+        delivery_gateway = DharmaGateway(self._evaluator, self._audit)
+        delivery = GitDeliveryService(
+            gateway=delivery_gateway,
+            context=PolicyContext(repository_id=repository_id),
+            pr_client=GhPullRequestClient(),
+        )
+        return agent, delivery
 
     def get_policy_context(
         self,

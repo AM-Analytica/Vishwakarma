@@ -109,6 +109,10 @@ class FunctionalHanumanAgent:
                     {"artifacts": list(files), "test_results": details,
                      "approval_request": artifact_request},
                 )
+            print("Proposed artifact changes:")
+            for name, content in files.items():
+                print(f"--- {name} ---")
+                print(content.decode("utf-8", errors="replace")[:4000])
             stage = "artifact-approval"
             evidence = self._approval_provider(session, artifact_request)
             if evidence is None:

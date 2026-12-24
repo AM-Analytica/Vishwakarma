@@ -1,7 +1,7 @@
 from pathlib import Path
 import subprocess
 
-from vishwakarma.delivery import GitDeliveryService
+from vishwakarma.delivery import GhPullRequestClient, GitDeliveryService, GitleaksSecretScanner
 from vishwakarma.dharma.interfaces import AuthorizationDecision, PolicyContext
 from vishwakarma.workspace import Workspace
 
@@ -96,3 +96,21 @@ def test_unapproved_path_is_rejected_before_git(tmp_path):
     )
     assert result.success is False
     assert gateway.actions == []
+
+
+def test_gh_adapter_returns_url_from_json():
+    def runner(args, **kwargs):
+        return subprocess.CompletedProcess(args, 0, '{"url":"https://github.test/pr/2"}', "")
+    assert GhPullRequestClient(runner).create(title="t", body="b", head="h", base="main") == "https://github.test/pr/2"
+
+
+def test_secret_scanner_fails_closed_when_unavailable(tmp_path):
+    def runner(args, **kwargs):
+        raise FileNotFoundError("gitleaks")
+    scanner = GitleaksSecretScanner(runner=runner)
+    try:
+        scanner(tmp_path, ("README.md",))
+    except RuntimeError as exc:
+        assert "unavailable" in str(exc)
+    else:
+        raise AssertionError("missing scanner must stop delivery")

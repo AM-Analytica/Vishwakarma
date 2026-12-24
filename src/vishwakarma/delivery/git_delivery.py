@@ -8,6 +8,7 @@ worktree when delivery fails.
 from __future__ import annotations
 
 import subprocess
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Protocol
@@ -18,6 +19,45 @@ from ..workspace import Workspace
 
 class PullRequestClient(Protocol):
     def create(self, *, title: str, body: str, head: str, base: str) -> str: ...
+
+
+class GhPullRequestClient:
+    """Minimal GitHub CLI adapter; credentials remain in gh's auth store."""
+
+    def __init__(self, runner: Callable[..., subprocess.CompletedProcess] | None = None):
+        self._run = runner or subprocess.run
+
+    def create(self, *, title: str, body: str, head: str, base: str) -> str:
+        result = self._run(
+            ["gh", "pr", "create", "--title", title, "--body", body,
+             "--head", head, "--base", base, "--json", "url"],
+            capture_output=True, text=True, timeout=60,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(result.stderr.strip() or "gh pr create failed")
+        try:
+            return json.loads(result.stdout)["url"]
+        except (ValueError, KeyError) as exc:
+            raise RuntimeError("gh pr create returned no URL") from exc
+
+
+class GitleaksSecretScanner:
+    """Run gitleaks against the staged index and fail closed if unavailable."""
+
+    def __init__(self, executable: str = "gitleaks", runner: Callable[..., subprocess.CompletedProcess] | None = None):
+        self._executable = executable
+        self._run = runner or subprocess.run
+
+    def __call__(self, root: Path, paths: tuple[str, ...]) -> None:
+        try:
+            result = self._run(
+                [self._executable, "protect", "--staged", "--redact", "--no-banner"],
+                cwd=str(root), capture_output=True, text=True, timeout=60,
+            )
+        except FileNotFoundError as exc:
+            raise RuntimeError("secret scanner unavailable: gitleaks is required") from exc
+        if result.returncode != 0:
+            raise RuntimeError("secret scan failed; delivery stopped")
 
 
 @dataclass(frozen=True)
@@ -52,7 +92,7 @@ class GitDeliveryService:
         self._agent_id = agent_id
         self._run = git_runner or subprocess.run
         self._pr = pr_client
-        self._scan = secret_scanner or (lambda _root, _paths: None)
+        self._scan = secret_scanner or GitleaksSecretScanner()
         self._remote = remote
 
     def deliver(
@@ -82,7 +122,7 @@ class GitDeliveryService:
             )
 
             sha = self._run_git(root, ["rev-parse", "HEAD"], check=True).stdout.strip()
-            self._authorize("git.push", remote=self._remote, ref=workspace.branch)
+            self._authorize("git.push", remote=self._remote, ref=workspace.branch, resource="feature_refs")
             self._run_git(root, ["push", self._remote, workspace.branch], check=True)
             self._authorize("pr.create", title=title, head=workspace.branch, base=base)
             if self._pr is None:

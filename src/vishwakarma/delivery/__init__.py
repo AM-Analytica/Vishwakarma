@@ -1,5 +1,5 @@
 """Trusted Git delivery services."""
 
-from .git_delivery import DeliveryResult, GitDeliveryService
+from .git_delivery import DeliveryResult, GhPullRequestClient, GitDeliveryService, GitleaksSecretScanner
 
-__all__ = ["DeliveryResult", "GitDeliveryService"]
+__all__ = ["DeliveryResult", "GhPullRequestClient", "GitDeliveryService", "GitleaksSecretScanner"]
