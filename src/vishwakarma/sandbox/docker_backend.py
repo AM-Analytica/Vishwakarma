@@ -583,8 +583,23 @@ class DockerSandboxBackend:
         """
         sandbox_id = handle.sandbox_id
         container_name = self._generate_container_name(sandbox_id)
-        self._adapter.kill_container(container_name)
+        if not self._adapter.kill_container(container_name):
+            self._sandbox_states[sandbox_id] = "compromised"
+            raise SandboxExecutionError("Container cancellation failed", sandbox_id=sandbox_id)
         self._sandbox_states[sandbox_id] = "cancelled"
+
+    def transfer_archive(self, handle: SandboxHandle, names: tuple[str, ...],
+                         source: bytes | None = None) -> bytes:
+        from .transfer import MAX_ARCHIVE, validate_names
+
+        validate_names(names)
+        sid = handle.sandbox_id
+        if self._active_sandboxes.get(sid) != handle or self._sandbox_states.get(sid) != "active":
+            raise ValueError("Inactive sandbox")
+        limit = min(MAX_ARCHIVE, self._sandbox_profiles[sid].workspace_tmpfs_bytes + 4_000_000)
+        if source is not None and len(source) > limit:
+            raise ValueError("Snapshot exceeds workspace limit")
+        return self._adapter.transfer_archive(self._generate_container_name(sid), names, source, limit)
 
     def stream_artifact(
         self,
@@ -647,7 +662,9 @@ class DockerSandboxBackend:
 
         # Yield in chunks
         offset = 0
-        truncated = len(data) >= max_bytes
+        if len(data) > max_bytes:
+            raise ArtifactTransferError("Artifact exceeds limit", sandbox_id=sandbox_id,
+                                        artifact_path=artifact_path)
         total = len(data)
 
         while offset < total:
@@ -680,11 +697,15 @@ class DockerSandboxBackend:
         sandbox_id = handle.sandbox_id
         container_name = self._generate_container_name(sandbox_id)
 
+        if self._sandbox_states.get(sandbox_id) == "destroyed":
+            return
         # Kill if running (idempotent)
         self._adapter.kill_container(container_name)
 
         # Remove (idempotent — may already be removed)
-        self._adapter.remove_container(container_name, force=True)
+        if not self._adapter.remove_container(container_name, force=True):
+            self._sandbox_states[sandbox_id] = "compromised"
+            raise SandboxExecutionError("Container cleanup failed", sandbox_id=sandbox_id)
 
         # Release admission reservation
         self._admission.release(sandbox_id)

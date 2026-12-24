@@ -118,6 +118,21 @@ class DharmaEvaluator:
             raise _deny("unknown_action", request.action)
 
         action_def = self._policy.actions[request.action]
+        if request.action.startswith("sandbox."):
+            if (request.task_id != context.task_id or not context.workspace_root
+                    or request.resource_path != context.workspace_root
+                    or request.resource != "worktree"
+                    or request.agent_id != context.sandbox_agent
+                    or request.action not in context.sandbox_actions
+                    or request.sandbox_id != context.sandbox_id
+                    or (request.action == "sandbox.create") != (request.sandbox_id is None)
+                    or (request.action != "sandbox.create" and not request.sandbox_id)
+                    or (request.action == "sandbox.destroy") != (request.agent_id == "control_plane")):
+                raise _deny("sandbox_binding_mismatch")
+            if request.action == "sandbox.execute" and not request.command:
+                raise _deny("missing_command")
+            if request.action == "sandbox.apply" and (not request.correlation_id or not request.ref):
+                raise _deny("missing_artifact_digest")
 
         # Check agents_allowed (empty = no agents permitted)
         if action_def.is_prohibited:

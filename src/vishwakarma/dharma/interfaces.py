@@ -51,6 +51,7 @@ class AuthorizationRequest:
     ref: Optional[str] = None
     approval_evidence: Optional[ApprovalEvidence] = None
     extra: dict[str, Any] = field(default_factory=dict)
+    sandbox_id: Optional[str] = None
 
     def is_well_formed(self) -> bool:
         """Check that the request has minimum required fields."""
@@ -75,6 +76,8 @@ class AuthorizationRequest:
             "remote": self.remote,
             "ref": self.ref,
         }
+        if self.sandbox_id is not None:
+            payload["sandbox_id"] = self.sandbox_id
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -143,6 +146,9 @@ class PolicyContext:
     workspace_root: Optional[str] = None
     repo_max_autonomy: Optional[int] = None
     vishwakarma_root: Optional[str] = None
+    sandbox_id: Optional[str] = None
+    sandbox_agent: Optional[str] = None
+    sandbox_actions: frozenset[str] = field(default_factory=frozenset)
 
     def has_repository_identity(self) -> bool:
         return self.repository_id is not None and self.repository_id != ""

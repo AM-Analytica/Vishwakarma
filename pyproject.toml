@@ -28,5 +28,6 @@ build-backend = "hatchling.build"
 packages = ["src/vishwakarma"]
 
 [tool.pytest.ini_options]
+markers = ["docker: requires the opt-in rootless Docker environment"]
 testpaths = ["tests"]
 pythonpath = ["src"]

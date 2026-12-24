@@ -12,6 +12,31 @@ actions:
     description: "Call an LLM through the governed gateway"
     requires: [agent_id, profile]
     requires_resource: true
+  sandbox.create:
+    description: "Bound sandbox create"
+    requires: [agent_id, task_id, path]
+    requires_resource: true
+  sandbox.execute:
+    description: "Bound sandbox execute"
+    requires: [agent_id, task_id, path, sandbox_id, command]
+    requires_resource: true
+  sandbox.inspect:
+    description: "Bound sandbox inspect"
+    requires: [agent_id, task_id, path, sandbox_id]
+    requires_resource: true
+  sandbox.cancel:
+    description: "Bound sandbox cancel"
+    requires: [agent_id, task_id, path, sandbox_id]
+    requires_resource: true
+  sandbox.destroy:
+    description: "Bound sandbox destroy"
+    requires: [agent_id, task_id, path, sandbox_id]
+    requires_resource: true
+  sandbox.apply:
+    description: "Bound sandbox apply"
+    requires: [agent_id, task_id, path, sandbox_id, correlation_id]
+    requires_resource: true
+    requires_approval: true
   code.execute:
     description: "Execute code or shell commands in a sandbox"
     requires: [agent_id, command]
@@ -102,6 +127,14 @@ resources:
     agent_access: deny
 
 agents:
+  control_plane:
+    description: "Internal cleanup principal"
+    autonomy_level: 3
+    capabilities:
+      allow:
+        - action: sandbox.destroy
+          resource: worktree
+      deny: []
   maya:
     description: "Design agent"
     autonomy_level: 0
@@ -136,6 +169,16 @@ agents:
         - action: file.write
           resource: worktree
         - action: code.execute
+          resource: worktree
+        - action: sandbox.create
+          resource: worktree
+        - action: sandbox.execute
+          resource: worktree
+        - action: sandbox.inspect
+          resource: worktree
+        - action: sandbox.cancel
+          resource: worktree
+        - action: sandbox.apply
           resource: worktree
         - action: git.branch.create
         - action: git.commit

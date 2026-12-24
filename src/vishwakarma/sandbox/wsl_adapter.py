@@ -173,7 +173,7 @@ class WslDockerAdapter:
         Returns:
             (exit_code, OutputCapture)
         """
-        docker_args = ["exec", "--user", "1000:1000"]
+        docker_args = ["exec", "--user", "1000:1000", "--workdir", "/workspace"]
         for key, value in env:
             docker_args.extend(["--env", f"{key}={value}"])
         docker_args.append(container_name)
@@ -212,6 +212,8 @@ class WslDockerAdapter:
             )
             return process.returncode, capture
         except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
             return 124, OutputCapture(
                 stdout=b"",
                 stderr=f"Execution timed out after {timeout}s".encode(),
@@ -297,6 +299,35 @@ class WslDockerAdapter:
         docker_args = ["exec", container_name] + command
         return self.run_docker(docker_args, timeout=timeout)
 
+    def transfer_archive(self, container: str, names: tuple[str, ...],
+                         source: bytes | None, limit: int) -> bytes:
+        """Run tar inside the existing container with bounded binary pipes."""
+        from threading import Timer
+
+        args = ["exec", "--user", "1000:1000"]
+        if source is not None:
+            args.append("-i")
+        args.extend([container, "tar", "-C", "/workspace"])
+        args.extend(["-xf", "-"] if source is not None else ["-cf", "-", "--", *names])
+        with subprocess.Popen(
+            self._build_wsl_cmd(args), stdin=subprocess.PIPE if source is not None else subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        ) as process:
+            timeout = Timer(60, process.kill)
+            timeout.start()
+            try:
+                if source is not None:
+                    with process.stdin:
+                        process.stdin.write(source)
+                data = process.stdout.read(limit + 1)
+                if len(data) > limit or process.wait() != 0:
+                    raise ValueError("Archive transfer failed")
+                return data
+            finally:
+                timeout.cancel()
+                if process.poll() is None:
+                    process.kill()
+
     def stream_from_container(
         self,
         container_name: str,
@@ -340,9 +371,11 @@ class WslDockerAdapter:
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait()
-            return 124, b"".join(chunks)
+            return 124, b""
 
-        return process.returncode, b"".join(chunks)[:max_bytes]
+        if total > max_bytes:
+            return 1, b""
+        return process.returncode, b"".join(chunks)
 
     def verify_backend(self) -> bool:
         """Verify that the Docker backend is reachable.
