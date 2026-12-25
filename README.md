@@ -55,6 +55,16 @@ vishwakarma --vishnu functional --target-repo C:\path\to\repo "Build a calculato
 vishwakarma --veda-db .vishwakarma/veda.sqlite3 --veda-action project-create --target-repo C:\path\to\repo
 vishwakarma --veda-db .vishwakarma/veda.sqlite3 --veda-action session-resume --session-id SESSION_ID
 
+# Start the local Telegram long-polling adapter (token and allowlists stay in environment variables)
+$env:VISHWAKARMA_TELEGRAM_TOKEN = "<local secret>"
+$env:VISHWAKARMA_TELEGRAM_USER_IDS = "OWNER_TELEGRAM_ID"
+$env:VISHWAKARMA_TELEGRAM_CHAT_IDS = "AUTHORIZED_CHAT_ID"
+vishwakarma --telegram-action start --veda-db .vishwakarma/veda.sqlite3
+vishwakarma --telegram-action stop --veda-db .vishwakarma/veda.sqlite3
+
+Install the adapter dependency with `uv sync`. The MVP uses long polling only;
+it does not expose a webhook or require inbound firewall access.
+
 # Or as a module
 uv run python -m vishwakarma "Build a calculator"
 ```

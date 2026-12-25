@@ -5,7 +5,8 @@
 
 ## Current Milestone
 
-**M6.0** — Veda MVP implementation is complete and release pending (merged PR #17).
+**M7.0** — Telegram Communication Interface MVP is in progress on `feat/7.0-telegram-mvp`.
+M6.0 Veda MVP implementation is complete and release pending (merged PR #17).
 The focused Hanuman-to-Vishnu rename is in progress on `feat/6.0-vishnu-rename`.
 M5.1 Git Delivery Integration is merged through PR #16. M5.0 Functional Hanuman is merged through PR #15. M4.3.3 implementation is complete
 and release pending; see [implementation evidence](validation/m4.3.3.md).
@@ -75,4 +76,5 @@ Complete M6.0 validation, then submit the feature branch PR for human review. Do
 | Independent watchdog (C-22) | M4.3.4 | Not authorized |
 | Functional Vishnu | M5.0 | Merged in PR #15 |
 | Veda memory and sessions | M6.0 | Implementation complete; release pending |
+| Telegram communication | M7.0 | In progress |
 | Cloud execution | Future | Not authorized |

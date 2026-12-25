@@ -1,6 +1,7 @@
 """CLI entry point for Vishwakarma."""
 
 import argparse
+import os
 
 from .agents.maya import MayaAgent
 from .agents.llm_maya import LLMMayaAgent
@@ -85,7 +86,36 @@ def main(argv=None):
     parser.add_argument("--project-id")
     parser.add_argument("--session-id")
     parser.add_argument("--project-name", default="")
+    parser.add_argument("--telegram-action", choices=["start", "stop"], help="Start or stop the local Telegram long-polling bot.")
     args = parser.parse_args(argv)
+
+    if args.telegram_action:
+        pid_file = os.path.join(os.path.dirname(args.veda_db), "telegram.pid")
+        if args.telegram_action == "stop":
+            try:
+                pid = int(open(pid_file, encoding="utf-8").read().strip())
+                os.kill(pid, 15)
+                os.unlink(pid_file)
+                print("Telegram bot stopped")
+            except (FileNotFoundError, ProcessLookupError, ValueError):
+                print("Telegram bot is not running")
+            return {"status": "completed", "requirement": "", "plan": "", "implementation": ""}
+        from .telegram import TelegramAdapter
+        authorized_users = {v for v in os.environ.get("VISHWAKARMA_TELEGRAM_USER_IDS", "").split(",") if v}
+        authorized_chats = {v for v in os.environ.get("VISHWAKARMA_TELEGRAM_CHAT_IDS", "").split(",") if v}
+        veda_for_bot = VedaStore(args.veda_db)
+        def factory(project, session, approval):
+            from .governed import GovernedBrahma
+            return GovernedBrahma().create_orchestrator(
+                "telegram task", maya_mode="mock", vishnu_mode="functional",
+                target_repo=project.repository_path, repository_id=project.repository_path,
+                veda=veda_for_bot, session_id=session.session_id, approval_provider=approval,
+            )
+        bot = TelegramAdapter(veda=veda_for_bot, orchestrator_factory=factory, authorized_user_ids=authorized_users, authorized_chat_ids=authorized_chats)
+        os.makedirs(os.path.dirname(pid_file), exist_ok=True)
+        with open(pid_file, "w", encoding="utf-8") as handle: handle.write(str(os.getpid()))
+        bot.run_polling()
+        return {"status": "completed", "requirement": "", "plan": "", "implementation": ""}
 
     veda = VedaStore(args.veda_db) if (
         args.veda_action or args.project_id or args.session_id or args.veda_db != ".vishwakarma/veda.sqlite3"
