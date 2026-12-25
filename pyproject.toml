@@ -9,6 +9,7 @@ dependencies = [
     "langchain-core>=0.3.0",
     "openai>=2.0",
     "litellm>=1.111.0",
+    "python-telegram-bot>=21.0,<22.0",
 ]
 
 [project.scripts]

@@ -26,6 +26,7 @@
 | M4.3.2.2 | milestone-4.3.2.2 | Local Codex workflow validation ([release record](../CHANGELOG.md)) |
 | M5.0 | pending | Functional Hanuman MVP (implementation complete; historical name preserved) |
 | M6.0 | pending | Veda persistent memory and session management |
+| M7.0 | pending | Telegram communication adapter (local long polling) |
 
 ## Active / Pending
 
@@ -36,6 +37,7 @@
 | M5.0 | feat/5.0-hanuman-mvp | Complete | Functional Hanuman, governed execution, correction loop and calculator demonstration |
 | M6.0 | feat/6.0-veda-mvp | In progress | SQLite projects, sessions, bounded history and CLI resume |
 | M6.0 rename | feat/6.0-vishnu-rename | In progress | Focused Hanuman-to-Vishnu source/configuration/documentation rename |
+| M7.0 | feat/7.0-telegram-mvp | In progress | Authorized Telegram sessions, governed tasks and approval callbacks |
 
 ## Upcoming (Not Authorized)
 

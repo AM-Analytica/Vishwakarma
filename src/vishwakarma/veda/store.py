@@ -92,6 +92,11 @@ class VedaStore:
                 implementation TEXT NOT NULL, test_results TEXT NOT NULL, pr_url TEXT NOT NULL,
                 created_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS telegram_chats (
+                chat_id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
+                project_id TEXT REFERENCES projects(project_id),
+                session_id TEXT REFERENCES sessions(session_id), updated_at TEXT NOT NULL
+            );
             CREATE INDEX IF NOT EXISTS messages_session ON messages(session_id, message_id);
             """)
 
@@ -165,3 +170,19 @@ class VedaStore:
         with self._connect() as db:
             rows = db.execute("SELECT * FROM tasks WHERE session_id=? ORDER BY created_at", (session_id,)).fetchall()
         return [TaskRecord(*[r[k] for k in ("task_id", "session_id", "requirement", "status", "plan", "implementation", "test_results", "pr_url", "created_at")]) for r in rows]
+
+    def bind_telegram_chat(self, chat_id: str, user_id: str, *, project_id: str | None = None, session_id: str | None = None) -> None:
+        if project_id:
+            self.get_project(project_id)
+        if session_id:
+            session = self.get_session(session_id)
+            if project_id and session.project_id != project_id:
+                raise ValueError("session does not belong to project")
+            project_id = session.project_id
+        with self._connect() as db:
+            db.execute("INSERT INTO telegram_chats VALUES (?,?,?,?,?) ON CONFLICT(chat_id) DO UPDATE SET user_id=excluded.user_id, project_id=excluded.project_id, session_id=excluded.session_id, updated_at=excluded.updated_at", (str(chat_id), str(user_id), project_id, session_id, self._now()))
+
+    def telegram_chat(self, chat_id: str) -> dict | None:
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM telegram_chats WHERE chat_id=?", (str(chat_id),)).fetchone()
+        return dict(row) if row else None
