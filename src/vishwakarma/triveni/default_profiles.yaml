@@ -20,7 +20,7 @@ profiles:
     temperature: 0.7
 
   # ── Coding ─────────────────────────────────────────────────────
-  # Intended consumer: Hanuman (coding agent, future)
+  # Intended consumer: Vishnu (coding agent, future)
   coding:
     enabled: true
     model: openrouter/z-ai/glm-5.2
@@ -45,5 +45,5 @@ profiles:
 agents:
   maya:
     profile: architect
-  hanuman:
+  vishnu:
     profile: coding

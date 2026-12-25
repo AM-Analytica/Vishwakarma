@@ -4,7 +4,7 @@ import pytest
 
 from vishwakarma.graph import Brahma
 from vishwakarma.agents.maya import MayaAgent
-from vishwakarma.agents.hanuman import HanumanAgent
+from vishwakarma.agents.vishnu import VishnuAgent
 from vishwakarma.agents.base import AgentResult
 
 
@@ -12,8 +12,8 @@ from vishwakarma.agents.base import AgentResult
 
 
 def test_brahma_sequential_workflow():
-    """Brahma should execute Maya → Hanuman → Final State in sequence."""
-    brahma = Brahma(design_agent=MayaAgent(), coding_agent=HanumanAgent())
+    """Brahma should execute Maya → Vishnu → Final State in sequence."""
+    brahma = Brahma(design_agent=MayaAgent(), coding_agent=VishnuAgent())
     result = brahma.run("Build a calculator")
 
     assert result["requirement"] == "Build a calculator"
@@ -25,7 +25,7 @@ def test_brahma_sequential_workflow():
 
 def test_brahma_successful_workflow_status():
     """A successful workflow should end with status 'completed'."""
-    brahma = Brahma(design_agent=MayaAgent(), coding_agent=HanumanAgent())
+    brahma = Brahma(design_agent=MayaAgent(), coding_agent=VishnuAgent())
     result = brahma.run("Build a calculator")
 
     assert result["status"] == "completed"
@@ -54,7 +54,7 @@ def test_brahma_with_custom_mock_agents():
 
 def test_brahma_dependency_injection_swap():
     """Swapping agents should not require changing Brahma's graph logic."""
-    brahma1 = Brahma(design_agent=MayaAgent(), coding_agent=HanumanAgent())
+    brahma1 = Brahma(design_agent=MayaAgent(), coding_agent=VishnuAgent())
     result1 = brahma1.run("test")
 
     class CustomDesign:
@@ -76,7 +76,7 @@ def test_brahma_dependency_injection_swap():
 
 def test_brahma_preserves_requirement_in_state():
     """The requirement should be preserved through the workflow."""
-    brahma = Brahma(design_agent=MayaAgent(), coding_agent=HanumanAgent())
+    brahma = Brahma(design_agent=MayaAgent(), coding_agent=VishnuAgent())
     result = brahma.run("Build a REST API")
 
     assert result["requirement"] == "Build a REST API"
@@ -86,99 +86,99 @@ def test_brahma_preserves_requirement_in_state():
 
 def test_brahma_workflow_state_fields():
     """The result should contain all WorkflowState fields."""
-    brahma = Brahma(design_agent=MayaAgent(), coding_agent=HanumanAgent())
+    brahma = Brahma(design_agent=MayaAgent(), coding_agent=VishnuAgent())
     result = brahma.run("test")
 
     for field in ("requirement", "plan", "implementation", "status", "error", "failed_agent"):
         assert field in result
 
 
-# --- Conditional routing: Maya fails → Hanuman skipped ---
+# --- Conditional routing: Maya fails → Vishnu skipped ---
 
 
-def test_brahma_maya_failure_skips_hanuman():
-    """When Maya fails, Hanuman should never be invoked."""
-    hanuman_called = {"value": False}
+def test_brahma_maya_failure_skips_vishnu():
+    """When Maya fails, Vishnu should never be invoked."""
+    vishnu_called = {"value": False}
 
     class FailingDesign:
         def run(self, task: str, context: dict) -> AgentResult:
             return AgentResult(success=False, output="", error="design failed")
 
-    class TrackingHanuman:
+    class TrackingVishnu:
         def run(self, task: str, context: dict) -> AgentResult:
-            hanuman_called["value"] = True
+            vishnu_called["value"] = True
             return AgentResult(success=True, output="should not reach here")
 
-    brahma = Brahma(design_agent=FailingDesign(), coding_agent=TrackingHanuman())
+    brahma = Brahma(design_agent=FailingDesign(), coding_agent=TrackingVishnu())
     result = brahma.run("test requirement")
 
-    assert hanuman_called["value"] is False
+    assert vishnu_called["value"] is False
     assert result["status"] == "failed"
     assert result["failed_agent"] == "maya"
     assert "design failed" in result["error"]
     assert result["plan"] == ""
 
 
-def test_brahma_maya_exception_skips_hanuman():
-    """When Maya raises an exception, Hanuman should never be invoked."""
-    hanuman_called = {"value": False}
+def test_brahma_maya_exception_skips_vishnu():
+    """When Maya raises an exception, Vishnu should never be invoked."""
+    vishnu_called = {"value": False}
 
     class RaisingDesign:
         def run(self, task: str, context: dict) -> AgentResult:
             raise RuntimeError("design agent crashed")
 
-    class TrackingHanuman:
+    class TrackingVishnu:
         def run(self, task: str, context: dict) -> AgentResult:
-            hanuman_called["value"] = True
+            vishnu_called["value"] = True
             return AgentResult(success=True, output="should not reach here")
 
-    brahma = Brahma(design_agent=RaisingDesign(), coding_agent=TrackingHanuman())
+    brahma = Brahma(design_agent=RaisingDesign(), coding_agent=TrackingVishnu())
     result = brahma.run("test requirement")
 
-    assert hanuman_called["value"] is False
+    assert vishnu_called["value"] is False
     assert result["status"] == "failed"
     assert result["failed_agent"] == "maya"
     assert "RuntimeError" in result["error"]
 
 
-# --- Conditional routing: Hanuman fails ---
+# --- Conditional routing: Vishnu fails ---
 
 
-def test_brahma_hanuman_failure_status():
-    """When Hanuman fails (AgentResult), status should be 'failed'."""
+def test_brahma_vishnu_failure_status():
+    """When Vishnu fails (AgentResult), status should be 'failed'."""
     class MockDesign:
         def run(self, task: str, context: dict) -> AgentResult:
             return AgentResult(success=True, output="a plan")
 
-    class FailingHanuman:
+    class FailingVishnu:
         def run(self, task: str, context: dict) -> AgentResult:
             return AgentResult(success=False, output="", error="coding failed")
 
-    brahma = Brahma(design_agent=MockDesign(), coding_agent=FailingHanuman())
+    brahma = Brahma(design_agent=MockDesign(), coding_agent=FailingVishnu())
     result = brahma.run("test requirement")
 
     assert result["status"] == "failed"
-    assert result["failed_agent"] == "hanuman"
+    assert result["failed_agent"] == "vishnu"
     assert "coding failed" in result["error"]
     assert result["implementation"] == ""
     assert result["plan"] == "a plan"
 
 
-def test_brahma_hanuman_exception_status():
-    """When Hanuman raises an exception, status should be 'failed'."""
+def test_brahma_vishnu_exception_status():
+    """When Vishnu raises an exception, status should be 'failed'."""
     class MockDesign:
         def run(self, task: str, context: dict) -> AgentResult:
             return AgentResult(success=True, output="a plan")
 
-    class RaisingHanuman:
+    class RaisingVishnu:
         def run(self, task: str, context: dict) -> AgentResult:
             raise RuntimeError("coding agent crashed")
 
-    brahma = Brahma(design_agent=MockDesign(), coding_agent=RaisingHanuman())
+    brahma = Brahma(design_agent=MockDesign(), coding_agent=RaisingVishnu())
     result = brahma.run("test requirement")
 
     assert result["status"] == "failed"
-    assert result["failed_agent"] == "hanuman"
+    assert result["failed_agent"] == "vishnu"
     assert "RuntimeError" in result["error"]
 
 
@@ -187,21 +187,21 @@ def test_brahma_hanuman_exception_status():
 
 def test_brahma_rejects_empty_requirement():
     """Brahma.run should reject an empty requirement."""
-    brahma = Brahma(design_agent=MayaAgent(), coding_agent=HanumanAgent())
+    brahma = Brahma(design_agent=MayaAgent(), coding_agent=VishnuAgent())
     with pytest.raises(ValueError, match="non-empty string"):
         brahma.run("")
 
 
 def test_brahma_rejects_none_requirement():
     """Brahma.run should reject None as a requirement."""
-    brahma = Brahma(design_agent=MayaAgent(), coding_agent=HanumanAgent())
+    brahma = Brahma(design_agent=MayaAgent(), coding_agent=VishnuAgent())
     with pytest.raises(ValueError, match="non-empty string"):
         brahma.run(None)  # type: ignore[arg-type]
 
 
 def test_brahma_rejects_non_string_requirement():
     """Brahma.run should reject a non-string requirement."""
-    brahma = Brahma(design_agent=MayaAgent(), coding_agent=HanumanAgent())
+    brahma = Brahma(design_agent=MayaAgent(), coding_agent=VishnuAgent())
     with pytest.raises(ValueError, match="non-empty string"):
         brahma.run(123)  # type: ignore[arg-type]
 
@@ -209,7 +209,7 @@ def test_brahma_rejects_non_string_requirement():
 def test_brahma_rejects_none_design_agent():
     """Brahma should reject None as design_agent."""
     with pytest.raises(TypeError, match="AgentBackend"):
-        Brahma(design_agent=None, coding_agent=HanumanAgent())  # type: ignore[arg-type]
+        Brahma(design_agent=None, coding_agent=VishnuAgent())  # type: ignore[arg-type]
 
 
 def test_brahma_rejects_none_coding_agent():
@@ -221,4 +221,4 @@ def test_brahma_rejects_none_coding_agent():
 def test_brahma_rejects_non_agent_objects():
     """Brahma should reject objects that don't satisfy AgentBackend."""
     with pytest.raises(TypeError, match="AgentBackend"):
-        Brahma(design_agent="not an agent", coding_agent=HanumanAgent())  # type: ignore[arg-type]
+        Brahma(design_agent="not an agent", coding_agent=VishnuAgent())  # type: ignore[arg-type]

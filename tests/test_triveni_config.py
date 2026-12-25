@@ -332,11 +332,11 @@ class TestRegression:
         assert isinstance(result, AgentResult)
         assert result.success is True
 
-    def test_mock_hanuman_still_works(self):
-        """Mock HanumanAgent should work without Triveni or Docker."""
-        from vishwakarma.agents.hanuman import HanumanAgent
+    def test_mock_vishnu_still_works(self):
+        """Mock VishnuAgent should work without Triveni or Docker."""
+        from vishwakarma.agents.vishnu import VishnuAgent
         from vishwakarma.agents.base import AgentResult
-        agent = HanumanAgent()
+        agent = VishnuAgent()
         result = agent.run("test plan", {})
         assert isinstance(result, AgentResult)
         assert result.success is True
@@ -345,7 +345,7 @@ class TestRegression:
         """Brahma with mock agents should complete without Triveni."""
         from vishwakarma.graph import Brahma
         from vishwakarma.agents.maya import MayaAgent
-        from vishwakarma.agents.hanuman import HanumanAgent
-        brahma = Brahma(design_agent=MayaAgent(), coding_agent=HanumanAgent())
+        from vishwakarma.agents.vishnu import VishnuAgent
+        brahma = Brahma(design_agent=MayaAgent(), coding_agent=VishnuAgent())
         result = brahma.run("test requirement")
         assert result["status"] == "completed"

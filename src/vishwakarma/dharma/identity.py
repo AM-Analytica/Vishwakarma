@@ -24,7 +24,7 @@ class AgentIdentity:
     Agents cannot create, modify, or forge identities.
 
     Attributes:
-        agent_id: Unique agent identifier (e.g., 'maya', 'hanuman').
+        agent_id: Unique agent identifier (e.g., 'maya', 'vishnu').
         display_name: Human-readable name.
         autonomy_level: Maximum permitted autonomy level (0-3).
         credentials: Frozenset of credential names this agent may access.

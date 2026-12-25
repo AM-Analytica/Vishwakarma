@@ -43,5 +43,5 @@ profiles:
 agents:
   maya:
     profile: architect
-  hanuman:
+  vishnu:
     profile: coding

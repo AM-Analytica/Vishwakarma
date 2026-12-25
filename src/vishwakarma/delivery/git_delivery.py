@@ -1,6 +1,6 @@
 """Control-plane Git delivery for reviewed, tested task worktrees.
 
-This service deliberately lives outside Hanuman. It stages only an explicit
+This service deliberately lives outside Vishnu. It stages only an explicit
 artifact list, asks Dharma before each Git/PR side effect, and preserves the
 worktree when delivery fails.
 """
@@ -88,7 +88,7 @@ class GitDeliveryService:
         *,
         gateway,
         context: PolicyContext,
-        agent_id: str = "hanuman",
+        agent_id: str = "vishnu",
         git_runner: Callable[..., subprocess.CompletedProcess] | None = None,
         pr_client: PullRequestClient | None = None,
         secret_scanner: Callable[[Path, tuple[str, ...]], None] | None = None,

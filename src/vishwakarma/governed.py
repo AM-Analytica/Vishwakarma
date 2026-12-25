@@ -20,8 +20,8 @@ from typing import Optional
 
 from .agents.base import AgentBackend
 from .agents.maya import MayaAgent
-from .agents.hanuman import HanumanAgent
-from .agents.functional_hanuman import FunctionalHanumanAgent
+from .agents.vishnu import VishnuAgent
+from .agents.functional_vishnu import FunctionalVishnuAgent
 from .agents.triveni_maya import TriveniMayaAgent
 from .graph import Brahma
 from .triveni import EmbeddedTriveni, ProfileRegistry
@@ -112,7 +112,7 @@ class GovernedBrahma:
         task_id: Optional[str] = None,
         repository_id: str = "",
         workspace_root: str = "",
-        hanuman_mode: str = "mock",
+        vishnu_mode: str = "mock",
         target_repo: Optional[str] = None,
         approval_provider=None,
         veda=None,
@@ -146,8 +146,8 @@ class GovernedBrahma:
             )
 
         # Mock mode — no LLM, no governance needed
-        coding_agent, delivery_service = self._create_hanuman(
-            hanuman_mode=hanuman_mode,
+        coding_agent, delivery_service = self._create_vishnu(
+            vishnu_mode=vishnu_mode,
             target_repo=target_repo,
             approval_provider=approval_provider,
         )
@@ -199,18 +199,18 @@ class GovernedBrahma:
 
         raise DharmaError(f"Unknown maya mode: {maya_mode}")
 
-    def _create_hanuman(self, *, hanuman_mode: str, target_repo: Optional[str], approval_provider):
-        if hanuman_mode == "mock":
-            return HanumanAgent(), None
-        if hanuman_mode != "functional" or not target_repo:
-            raise DharmaError("Functional Hanuman requires an existing --target-repo")
+    def _create_vishnu(self, *, vishnu_mode: str, target_repo: Optional[str], approval_provider):
+        if vishnu_mode == "mock":
+            return VishnuAgent(), None
+        if vishnu_mode != "functional" or not target_repo:
+            raise DharmaError("Functional Vishnu requires an existing --target-repo")
 
         manager = WorktreeManager(target_repo)
         backend = DockerSandboxBackend()
         raw_gateway = EmbeddedTriveni(profile_registry=ProfileRegistry())
         repository_id = str(__import__("pathlib").Path(target_repo).resolve())
-        if self._identity_registry.get_agent("hanuman") is None:
-            self._identity_registry.register_agent(AgentIdentity("hanuman", autonomy_level=1))
+        if self._identity_registry.get_agent("vishnu") is None:
+            self._identity_registry.register_agent(AgentIdentity("vishnu", autonomy_level=1))
         self._identity_registry.register_repository(RepositoryIdentity(repository_id))
         services: dict[str, tuple] = {}
 
@@ -232,12 +232,12 @@ class GovernedBrahma:
 
         def gateway_factory(workspace: Workspace):
             task = self._identity_registry.create_task(
-                agent_id="hanuman", repository_id=repository_id,
+                agent_id="vishnu", repository_id=repository_id,
                 workspace_root=workspace.path,
             )
             governed_gateway = GovernedTriveniGateway(
                 gateway=raw_gateway, evaluator=self._evaluator,
-                audit_logger=self._audit, agent_id="hanuman",
+                audit_logger=self._audit, agent_id="vishnu",
                 task_id=task.task_id, repository_id=repository_id,
             )
             services[workspace.path] = (task, governed_gateway)
@@ -246,7 +246,7 @@ class GovernedBrahma:
         def session_factory(workspace: Workspace):
             task, _ = services[workspace.path]
             capability = self._capability_issuer.issue(
-                self._identity_registry.get_agent("hanuman"), task,
+                self._identity_registry.get_agent("vishnu"), task,
                 frozenset({
                     "sandbox.create", "sandbox.transfer", "sandbox.execute",
                     "sandbox.inspect", "sandbox.cancel", "sandbox.apply",
@@ -266,7 +266,7 @@ class GovernedBrahma:
                 config=SandboxConfig("conservative", "python:3.12-slim", task.task_id),
             )
 
-        agent = FunctionalHanumanAgent(
+        agent = FunctionalVishnuAgent(
             gateway=None, gateway_factory=gateway_factory,
             worktree_manager=manager, session_factory=session_factory,
             approval_provider=approval_provider,

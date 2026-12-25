@@ -2,7 +2,7 @@
 
 In Hindu tradition, Brahma is the creator — he brings the workflow into
 being and orchestrates its execution. Here, Brahma wires a simple sequential
-LangGraph workflow: Maya (design) → Hanuman (coding) → Final State.
+LangGraph workflow: Maya (design) → Vishnu (coding) → Final State.
 
 Agents are injected via dependency injection so mock agents can be replaced
 with real implementations without changing the orchestration logic.
@@ -17,9 +17,9 @@ from .agents.base import AgentBackend, AgentResult
 class Brahma:
     """Brahma — the central orchestrator.
 
-    Orchestrates a sequential workflow: Maya → Hanuman → Final State.
-    If Maya fails, the workflow terminates without invoking Hanuman.
-    If Hanuman fails, the workflow terminates with a failed status.
+    Orchestrates a sequential workflow: Maya → Vishnu → Final State.
+    If Maya fails, the workflow terminates without invoking Vishnu.
+    If Vishnu fails, the workflow terminates with a failed status.
     Agent backends are injected at construction time.
 
     Args:
@@ -32,11 +32,11 @@ class Brahma:
         TypeError: If either agent does not satisfy the AgentBackend protocol.
 
     Example:
-        >>> brahma = Brahma(design_agent=MayaAgent(), coding_agent=HanumanAgent())
+        >>> brahma = Brahma(design_agent=MayaAgent(), coding_agent=VishnuAgent())
         >>> result = brahma.run("Build a calculator")
         >>> result["status"]  # "completed" or "failed"
         >>> result["plan"]       # Maya's plan
-        >>> result["implementation"]  # Hanuman's implementation
+        >>> result["implementation"]  # Vishnu's implementation
     """
 
     def __init__(self, design_agent: AgentBackend, coding_agent: AgentBackend, delivery_service=None, veda=None, session_id: str | None = None):
@@ -81,8 +81,8 @@ class Brahma:
                 "failed_agent": "maya",
             }
 
-    def _hanuman_node(self, state: WorkflowState) -> dict:
-        """Hanuman node — transforms plan into implementation result.
+    def _vishnu_node(self, state: WorkflowState) -> dict:
+        """Vishnu node — transforms plan into implementation result.
 
         On success, returns {"implementation": impl, "status": "completed"}.
         On failure, returns {"implementation": "", "status": "failed", ...}.
@@ -100,37 +100,37 @@ class Brahma:
             return {
                 "implementation": "",
                 "status": "failed",
-                "error": result.error or "Hanuman agent failed without error message",
-                "failed_agent": "hanuman",
+                "error": result.error or "Vishnu agent failed without error message",
+                "failed_agent": "vishnu",
                 "failure_details": result.metadata.get("failure_details", ""),
             }
         except Exception as e:
             return {
                 "implementation": "",
                 "status": "failed",
-                "error": f"Hanuman raised {type(e).__name__}",
-                "failed_agent": "hanuman",
+                "error": f"Vishnu raised {type(e).__name__}",
+                "failed_agent": "vishnu",
             }
 
     def _route_after_maya(self, state: WorkflowState) -> str:
-        """Route after Maya: skip Hanuman if Maya failed."""
+        """Route after Maya: skip Vishnu if Maya failed."""
         if state.get("status") == "failed":
             return END
-        return "hanuman"
+        return "vishnu"
 
     def _build_graph(self):
         """Build and compile the LangGraph workflow.
 
-        Graph: START → maya → [conditional] → hanuman → END
+        Graph: START → maya → [conditional] → vishnu → END
         If Maya fails, the conditional edge routes directly to END,
-        skipping Hanuman entirely.
+        skipping Vishnu entirely.
         """
         builder = StateGraph(WorkflowState)
         builder.add_node("maya", self._maya_node)
-        builder.add_node("hanuman", self._hanuman_node)
+        builder.add_node("vishnu", self._vishnu_node)
         builder.add_edge(START, "maya")
         builder.add_conditional_edges("maya", self._route_after_maya)
-        builder.add_edge("hanuman", END)
+        builder.add_edge("vishnu", END)
         return builder.compile()
 
     def run(self, requirement: str) -> WorkflowState:

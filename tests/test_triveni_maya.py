@@ -475,7 +475,7 @@ class TestTriveniMayaAgentCLIIntegration:
         # backed by a fake gateway.
         from vishwakarma.graph import Brahma
         from vishwakarma.agents.triveni_maya import TriveniMayaAgent
-        from vishwakarma.agents.hanuman import HanumanAgent
+        from vishwakarma.agents.vishnu import VishnuAgent
 
         class FakeGateway:
             def complete(self, profile, messages, context=None):
@@ -485,7 +485,7 @@ class TestTriveniMayaAgentCLIIntegration:
             def create_orchestrator(self, requirement, **kwargs):
                 return Brahma(
                     design_agent=TriveniMayaAgent(gateway=FakeGateway(), profile="architect"),
-                    coding_agent=HanumanAgent(),
+                    coding_agent=VishnuAgent(),
                 )
 
         import vishwakarma.governed as governed_mod

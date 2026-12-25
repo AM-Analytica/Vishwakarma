@@ -72,7 +72,7 @@ class TestReferencePolicy:
 
     def test_reference_has_all_agents(self, loaded_policy):
         assert "maya" in loaded_policy.agents
-        assert "hanuman" in loaded_policy.agents
+        assert "vishnu" in loaded_policy.agents
 
     def test_reference_has_autonomy_levels(self, loaded_policy):
         for level in ("L0_confined", "L1_supervised", "L2_autonomous", "L3_trusted"):

@@ -1,15 +1,15 @@
-"""Hanuman — the mock coding agent.
+"""Vishnu — the mock coding agent.
 
-In Hindu tradition, Hanuman embodies devotion and strength — he executes
-with unwavering precision. Here, Hanuman receives Maya's plan and
+In Hindu tradition, Vishnu embodies devotion and strength — he executes
+with unwavering precision. Here, Vishnu receives Maya's plan and
 returns a predefined implementation result.
 """
 
 from .base import AgentResult
 
 
-class HanumanAgent:
-    """Hanuman — mock coding agent.
+class VishnuAgent:
+    """Vishnu — mock coding agent.
 
     Receives an implementation plan and returns a predefined implementation
     result. Satisfies the AgentBackend protocol via structural subtyping.

@@ -4,28 +4,28 @@
 
 Vishwakarma is an standalone AI agent orchestration harness built with Python and LangGraph. It orchestrates agents through a graph-based workflow, with a clean separation between the orchestration layer and the agents it coordinates.
 
-## Milestone 1 — Brahma, Maya, Hanuman
+## Milestone 1 — Brahma, Maya, Vishnu
 
 Three components form the foundation:
 
 | Component | Role | Description |
 |-----------|------|-------------|
-| **Brahma** | Orchestrator | The central LangGraph orchestrator. Executes a sequential workflow: Maya → Hanuman → Final State. |
+| **Brahma** | Orchestrator | The central LangGraph orchestrator. Executes a sequential workflow: Maya → Vishnu → Final State. |
 | **Maya** | Design Agent | Mock agent or LLM-powered agent. Receives a requirement, returns an implementation plan. |
-| **Hanuman** | Coding Agent | Mock agent for deterministic runs, or functional governed agent that turns Maya's plan into tested files. |
+| **Vishnu** | Coding Agent | Mock agent for deterministic runs, or functional governed agent that turns Maya's plan into tested files. |
 
 ### Architecture
 
 ```
-START → [Maya] → [conditional] → [Hanuman] → END
+START → [Maya] → [conditional] → [Vishnu] → END
 ```
 
-If Maya fails, the conditional edge routes directly to END, skipping Hanuman.
+If Maya fails, the conditional edge routes directly to END, skipping Vishnu.
 
 - **AgentBackend protocol** — minimal Python Protocol (`run(task, context) -> AgentResult`). Any object with this method satisfies the protocol. Mocks can be swapped for real agents without touching the graph.
 - **AgentResult** — structured return (`success: bool, output: str, error: str | None`). Conveys success or failure from agents to the orchestrator.
 - **Dependency injection** — Brahma receives `design_agent` and `coding_agent` at construction time. Node functions delegate to the injected agents.
-- **Conditional routing** — If Maya fails, Hanuman is never invoked. If Hanuman fails, the workflow ends with a failed status.
+- **Conditional routing** — If Maya fails, Vishnu is never invoked. If Vishnu fails, the workflow ends with a failed status.
 - **In-memory state** — `WorkflowState(TypedDict)` with `requirement`, `plan`, `implementation`, `status`, `error`, `failed_agent` fields.
 - **Error handling** — Agent exceptions and unsuccessful AgentResults are caught by node functions and recorded in state. Error messages are sanitized (no credentials).
 - **Input validation** — Brahma validates agents at construction (TypeError) and requirements at invocation (ValueError). CLI returns exit code 1 on workflow failure.
@@ -45,8 +45,8 @@ vishwakarma "Build a calculator"
 # Use the LLM-powered Maya (requires OPENROUTER_API_KEY)
 vishwakarma --maya llm "Build a calculator"
 
-# Use functional Hanuman against an existing repository (real model is opt-in)
-vishwakarma --hanuman functional --target-repo C:\path\to\repo "Build a calculator"
+# Use functional Vishnu against an existing repository (real model is opt-in)
+vishwakarma --vishnu functional --target-repo C:\path\to\repo "Build a calculator"
 
 # Functional mode pauses for a human to approve generated artifacts before publication.
 # Git delivery remains a governed control-plane operation; no protected-branch push or merge is performed.
@@ -97,7 +97,7 @@ Vishwakarma/
 │       │   ├── base.py         # AgentBackend protocol + AgentResult
 │       │   ├── maya.py         # Maya — mock design agent
 │       │   ├── llm_maya.py     # Maya — LLM-powered design agent
-│       │   └── hanuman.py      # Hanuman — mock coding agent
+│       │   └── vishnu.py      # Vishnu — mock coding agent
 │       └── triveni/            # Central LLM gateway
 │           ├── __init__.py
 │           ├── interfaces.py   # LLMGateway protocol
@@ -122,7 +122,7 @@ Built on top of Milestone 1:
 
 - **AgentResult** dataclass — structured return replacing bare `str`. Carries `success`, `output`, `error`.
 - **WorkflowState** expanded — added `status` ("running"/"completed"/"failed"), `error`, `failed_agent` fields.
-- **Conditional routing** — if Maya fails, Hanuman is skipped. If Hanuman fails, workflow terminates with failed status.
+- **Conditional routing** — if Maya fails, Vishnu is skipped. If Vishnu fails, workflow terminates with failed status.
 - **Error handling** — node functions catch exceptions and unsuccessful AgentResults, recording errors in state without exposing credentials.
 - **Input validation** — Brahma rejects invalid agents (TypeError) and invalid requirements (ValueError) at construction/invocation time.
 - **CLI exit codes** — returns 1 on workflow failure, 0 on success.
@@ -132,7 +132,7 @@ Built on top of Milestone 1:
 
 ## Milestone 2 — LLM-Powered Maya
 
-Replaced mock Maya with a real LLM-powered design agent while keeping Brahma and Hanuman unchanged.
+Replaced mock Maya with a real LLM-powered design agent while keeping Brahma and Vishnu unchanged.
 
 - **LLMMayaAgent** — uses the OpenAI Python SDK pointed at OpenRouter (or any OpenAI-compatible endpoint). Makes exactly one API call per execution.
 - **Mock MayaAgent retained** — deterministic tests use the mock. Default CLI mode is mock to prevent accidental API usage.
@@ -153,7 +153,7 @@ Replaced mock Maya with a real LLM-powered design agent while keeping Brahma and
 - Streaming
 - Retry logic beyond SDK defaults
 - Cost tracking infrastructure
-- Additional agents beyond Maya and Hanuman
+- Additional agents beyond Maya and Vishnu
 - Tool execution / conditional routing beyond Maya failure
 - Configuration frameworks (constructor params + env vars suffice)
 
@@ -165,7 +165,7 @@ See [docs/architecture/triveni.md](docs/architecture/triveni.md) for full archit
 
 - **LiteLLM Proxy v1.108.17** (LTS, signed) deployed via Docker Compose
 - **OpenRouter** configured as the initial provider
-- **Three profiles:** architect (Maya), coding (Hanuman), economical (future)
+- **Three profiles:** architect (Maya), coding (Vishnu), economical (future)
 - **Credentials:** centrally configured via `.env`, never in config.yaml or Git
 - **Localhost only:** port bound to `127.0.0.1`, no external access
 - **Authentication:** master key required for all API calls
@@ -175,7 +175,7 @@ See [docs/architecture/triveni.md](docs/architecture/triveni.md) for full archit
 
 | Milestone | Status | Description |
 |-----------|--------|-------------|
-| 1 | ✅ Complete | Brahma, Maya, Hanuman — baseline |
+| 1 | ✅ Complete | Brahma, Maya, Vishnu — baseline |
 | 1.2 | ✅ Complete | Foundation hardening — error handling, validation, tests |
 | 2 | ✅ Complete | LLM-Powered Maya — OpenAI SDK + OpenRouter |
 | 2.1 | ✅ Complete | Live validation — end-to-end API call |
@@ -183,7 +183,7 @@ See [docs/architecture/triveni.md](docs/architecture/triveni.md) for full archit
 | 2.2.1 | ✅ Complete | Embedded Triveni — LLM gateway refactoring |
 | 2.2.2 | ✅ Complete | GitHub integration and development governance |
 | 2.3 | ✅ Complete | Maya migration to Triveni — gateway-routed inference |
-| 3.0 | 🔬 Research | Hanuman architecture research |
+| 3.0 | 🔬 Research | Vishnu architecture research |
 | 3.1 | ✅ Complete | Workspace management and hardening |
 | 3.2 | 🔬 Research | Revised Triveni external client research (provisionally accepted) |
 | 4.0 | ✅ Complete | Dharma architecture and threat assessment |
@@ -191,7 +191,7 @@ See [docs/architecture/triveni.md](docs/architecture/triveni.md) for full archit
 | 4.2 | ✅ Complete | Agent and tool authorization |
 | 4.3 | 🔬 In Progress | Secure execution isolation architecture |
 | — | Planned | Triveni HTTP interface implementation |
-| — | Planned | Functional Hanuman implementation |
+| — | Planned | Functional Vishnu implementation |
 | — | Planned | Remaining Dharma capabilities and security hardening |
 | — | Future | Persistent knowledge, mobile connectivity |
 | Veda 1.0 | Proposed | Minimum viable persistent project context (planning only) |

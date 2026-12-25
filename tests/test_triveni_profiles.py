@@ -218,10 +218,10 @@ class TestProfileRegistryAgentMappings:
         registry = ProfileRegistry(config_path=CONFIG_PATH)
         assert registry.get_agent_profile("maya") == "architect"
 
-    def test_agent_mapping_hanuman(self):
-        """Hanuman should be mapped to coding."""
+    def test_agent_mapping_vishnu(self):
+        """Vishnu should be mapped to coding."""
         registry = ProfileRegistry(config_path=CONFIG_PATH)
-        assert registry.get_agent_profile("hanuman") == "coding"
+        assert registry.get_agent_profile("vishnu") == "coding"
 
     def test_unknown_agent_raises(self):
         """Unknown agent should raise UnknownProfileError."""

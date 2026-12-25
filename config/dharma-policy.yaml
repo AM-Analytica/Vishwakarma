@@ -160,7 +160,7 @@ agents:
       max_tokens_per_task: 8000
       max_cost_microdollars: 5000
 
-  hanuman:
+  vishnu:
     description: "Coding agent (future)"
     autonomy_level: 1
     capabilities:

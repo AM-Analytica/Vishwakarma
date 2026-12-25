@@ -4,8 +4,8 @@ from .base import AgentBackend, AgentResult
 from .maya import MayaAgent
 from .llm_maya import LLMMayaAgent
 from .triveni_maya import TriveniMayaAgent
-from .hanuman import HanumanAgent
-from .functional_hanuman import FunctionalHanumanAgent
+from .vishnu import VishnuAgent
+from .functional_vishnu import FunctionalVishnuAgent
 
 __all__ = [
     "AgentBackend",
@@ -13,6 +13,6 @@ __all__ = [
     "MayaAgent",
     "LLMMayaAgent",
     "TriveniMayaAgent",
-    "HanumanAgent",
-    "FunctionalHanumanAgent",
+    "VishnuAgent",
+    "FunctionalVishnuAgent",
 ]

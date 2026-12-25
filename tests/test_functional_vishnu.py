@@ -1,4 +1,4 @@
-"""Deterministic M5.0 Hanuman tests with platform services injected."""
+"""Deterministic M5.0 Vishnu tests with platform services injected."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from vishwakarma.agents.base import AgentBackend
-from vishwakarma.agents.functional_hanuman import FunctionalHanumanAgent
+from vishwakarma.agents.functional_vishnu import FunctionalVishnuAgent
 from vishwakarma.dharma.approval import ApprovalManager
 from vishwakarma.dharma.audit import AuditLogger
 from vishwakarma.dharma.capability import CapabilityIssuer
@@ -121,17 +121,17 @@ def failed():
 
 
 def make_agent(gateway, session, approval=True, corrections=1):
-    workspace = Workspace("C:/tmp/hanuman-worktree", "hanuman/test", "C:/tmp/repo")
+    workspace = Workspace("C:/tmp/vishnu-worktree", "vishnu/test", "C:/tmp/repo")
     manager = SimpleNamespace(create=lambda prefix: workspace)
     provider = (lambda _session, _request: object()) if approval else None
-    return FunctionalHanumanAgent(
+    return FunctionalVishnuAgent(
         gateway=gateway, worktree_manager=manager,
         session_factory=lambda _workspace: session,
         approval_provider=provider, max_corrections=corrections,
     )
 
 
-def test_functional_hanuman_satisfies_protocol_and_publishes_calculator():
+def test_functional_vishnu_satisfies_protocol_and_publishes_calculator():
     gateway = FixtureGateway([CALCULATOR])
     session = FakeSession([passed()])
     agent = make_agent(gateway, session)
@@ -146,7 +146,7 @@ def test_functional_hanuman_satisfies_protocol_and_publishes_calculator():
     assert gateway.calls[0][0] == "coding"
 
 
-def test_functional_hanuman_runs_one_bounded_correction():
+def test_functional_vishnu_runs_one_bounded_correction():
     corrected = CALCULATOR.replace("return a / b", "return a / b\n")
     gateway = FixtureGateway([CALCULATOR, corrected])
     session = FakeSession([failed(), passed()])
@@ -160,7 +160,7 @@ def test_functional_hanuman_runs_one_bounded_correction():
     assert len(session.loaded) == 2
 
 
-def test_functional_hanuman_requires_human_artifact_approval():
+def test_functional_vishnu_requires_human_artifact_approval():
     gateway = FixtureGateway([CALCULATOR])
     session = FakeSession([passed()])
     agent = make_agent(gateway, session, approval=False)
@@ -173,7 +173,7 @@ def test_functional_hanuman_requires_human_artifact_approval():
     assert session.closed is True
 
 
-def test_functional_hanuman_rejects_unstructured_model_output():
+def test_functional_vishnu_rejects_unstructured_model_output():
     gateway = FixtureGateway(["Here is some prose without file blocks."])
     session = FakeSession([passed()])
     agent = make_agent(gateway, session)
@@ -205,7 +205,7 @@ def test_calculator_demonstration_real_governed_sandbox(tmp_path):
         repo, tmp_path / "worktrees"
     )
     identities = IdentityRegistry()
-    identities.register_agent(AgentIdentity("hanuman", autonomy_level=1))
+    identities.register_agent(AgentIdentity("vishnu", autonomy_level=1))
     repository_id = str(repo.resolve())
     identities.register_repository(RepositoryIdentity(repository_id))
     issuer = CapabilityIssuer()
@@ -221,10 +221,10 @@ def test_calculator_demonstration_real_governed_sandbox(tmp_path):
     state = {}
 
     def session_factory(workspace):
-        task = identities.create_task("hanuman", repository_id, workspace.path)
+        task = identities.create_task("vishnu", repository_id, workspace.path)
         state["task"] = task
         capability = issuer.issue(
-            identities.get_agent("hanuman"), task,
+            identities.get_agent("vishnu"), task,
             frozenset({"sandbox.create", "sandbox.transfer", "sandbox.execute",
                        "sandbox.inspect", "sandbox.cancel", "sandbox.apply",
                        "code.execute", "file.write"}),
@@ -244,7 +244,7 @@ def test_calculator_demonstration_real_governed_sandbox(tmp_path):
         )
         return approvals.approve(pending.request_id, "fixture-owner")
 
-    agent = FunctionalHanumanAgent(
+    agent = FunctionalVishnuAgent(
         gateway=FixtureGateway([CALCULATOR]), worktree_manager=manager,
         session_factory=session_factory, approval_provider=approve,
     )

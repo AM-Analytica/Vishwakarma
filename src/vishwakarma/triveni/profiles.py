@@ -64,7 +64,7 @@ class ProfileRegistry:
         agents:
           maya:
             profile: architect
-          hanuman:
+          vishnu:
             profile: coding
     """
 

@@ -1,6 +1,6 @@
-"""Functional Hanuman coding agent.
+"""Functional Vishnu coding agent.
 
-Hanuman owns plan-to-code behavior. Triveni, WorktreeManager, Dharma and the
+Vishnu owns plan-to-code behavior. Triveni, WorktreeManager, Dharma and the
 execution sandbox are injected platform services and remain independently
 usable by other agents and workflows.
 """
@@ -23,7 +23,7 @@ SessionFactory = Callable[[Workspace], GovernedSandbox]
 ApprovalProvider = Callable[[GovernedSandbox, object], object | None]
 
 
-class FunctionalHanumanAgent:
+class FunctionalVishnuAgent:
     """Generate, test and publish a bounded implementation in a governed sandbox."""
 
     _file_pattern = re.compile(
@@ -57,13 +57,13 @@ class FunctionalHanumanAgent:
 
     def run(self, task: str, context: dict) -> AgentResult:
         if not task or not isinstance(task, str):
-            return AgentResult(False, "", "Hanuman requires a non-empty implementation plan")
+            return AgentResult(False, "", "Vishnu requires a non-empty implementation plan")
 
         workspace: Workspace | None = None
         session: GovernedSandbox | None = None
         stage = "setup"
         try:
-            workspace = self._manager.create("hanuman")
+            workspace = self._manager.create("vishnu")
             stage = "gateway"
             if self._gateway_factory is not None:
                 self._gateway = self._gateway_factory(workspace)
@@ -129,7 +129,7 @@ class FunctionalHanumanAgent:
             )
         except Exception as exc:
             return AgentResult(
-                False, "", f"Hanuman failed at {stage}: {type(exc).__name__}",
+                False, "", f"Vishnu failed at {stage}: {type(exc).__name__}",
                 {"failure_details": f"{type(exc).__name__}: {exc} (stage={stage})"},
             )
         finally:
@@ -156,15 +156,15 @@ class FunctionalHanumanAgent:
             "Include source files, automated tests and README when requested."
         )
         if self._gateway is None:
-            raise RuntimeError("Hanuman gateway is not configured")
+            raise RuntimeError("Vishnu gateway is not configured")
         response = self._gateway.complete(
             profile=self._profile,
             messages=[
-                LLMMessage(role="system", content="You are Hanuman, a focused coding agent."),
+                LLMMessage(role="system", content="You are Vishnu, a focused coding agent."),
                 LLMMessage(role="user", content=prompt),
             ],
             context=LLMRequestContext(
-                agent_id="hanuman",
+                agent_id="vishnu",
                 workflow_id=context.get("workflow_id"),
                 correlation_id=context.get("correlation_id"),
             ),
@@ -200,7 +200,7 @@ class FunctionalHanumanAgent:
     @staticmethod
     def _report(files: FileMap, result: ExecutionResult, workspace: Workspace, corrections: int) -> str:
         return (
-            "Hanuman implementation complete\n"
+            "Vishnu implementation complete\n"
             f"Workspace: {workspace.path}\n"
             f"Artifacts: {', '.join(files)}\n"
             f"Tests: exit {result.exit_code}\n"

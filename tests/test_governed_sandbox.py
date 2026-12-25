@@ -34,7 +34,7 @@ def session(tmp_path, request):
     manager = WorktreeManager(repo, tmp_path / "trees")
     workspace = manager.create()
     identities = IdentityRegistry()
-    agent = AgentIdentity("hanuman", autonomy_level=1)
+    agent = AgentIdentity("vishnu", autonomy_level=1)
     identities.register_agent(agent)
     identities.register_repository(RepositoryIdentity(str(repo)))
     task = identities.create_task(agent.agent_id, str(repo), workspace.path)

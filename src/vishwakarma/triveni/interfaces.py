@@ -5,7 +5,7 @@ Python Protocol — any object with a compatible `complete` method
 satisfies it. No inheritance required.
 
 A future remote gateway adapter can implement this interface without
-requiring changes to Maya, Hanuman, or other agents.
+requiring changes to Maya, Vishnu, or other agents.
 """
 
 from dataclasses import dataclass, field

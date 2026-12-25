@@ -67,11 +67,11 @@ class TestAuthorizationMatrix:
         assert decision.allowed is True
         assert "matched" in decision.reason_code
 
-    # Row 2: Hanuman uses architect profile (not coding) → DENY
-    def test_hanuman_wrong_profile(self, evaluator, trusted_context):
+    # Row 2: Vishnu uses architect profile (not coding) → DENY
+    def test_vishnu_wrong_profile(self, evaluator, trusted_context):
         req = AuthorizationRequest(
             action="llm.inference",
-            agent_id="hanuman",
+            agent_id="vishnu",
             profile="architect",
             resource="llm_profile",
         )
@@ -82,7 +82,7 @@ class TestAuthorizationMatrix:
     def test_explicit_deny_wins(self, evaluator, trusted_context):
         req = AuthorizationRequest(
             action="file.write",
-            agent_id="hanuman",
+            agent_id="vishnu",
             resource_path="/tmp/test-workspace/src/test.py",
             resource="vishwakarma_source",
         )
@@ -152,7 +152,7 @@ class TestAuthorizationMatrix:
     def test_feature_branch_push(self, evaluator, trusted_context):
         req = AuthorizationRequest(
             action="git.push",
-            agent_id="hanuman",
+            agent_id="vishnu",
             remote="origin",
             ref="milestone/4.1-dharma-core",
             resource="feature_refs",
@@ -164,7 +164,7 @@ class TestAuthorizationMatrix:
     def test_protected_branch_push(self, evaluator, trusted_context):
         req = AuthorizationRequest(
             action="git.push",
-            agent_id="hanuman",
+            agent_id="vishnu",
             remote="origin",
             ref="main",
             resource="protected_refs",
@@ -197,7 +197,7 @@ class TestAdditionalSecurity:
         """Actions with agents_allowed: [] are denied for all agents."""
         req = AuthorizationRequest(
             action="git.push.force",
-            agent_id="hanuman",
+            agent_id="vishnu",
         )
         decision = evaluator.evaluate(req, trusted_context)
         assert decision.allowed is False
@@ -333,7 +333,7 @@ class TestAuditLogger:
             decision_reason="matched",
         )
         logger.create_and_log(
-            agent_id="hanuman",
+            agent_id="vishnu",
             action="file.write",
             decision="deny",
             decision_reason="explicit_deny",
@@ -410,7 +410,7 @@ class TestAuditLogger:
         # Simulate restart: new logger loads existing log
         logger2 = AuditLogger(log_path)
         assert logger2.sequence == 2  # Continues after 2 events
-        logger2.create_and_log(agent_id="hanuman", action="test3", decision="allow")
+        logger2.create_and_log(agent_id="vishnu", action="test3", decision="allow")
 
         is_valid, reason = AuditVerifier.verify_file(log_path)
         assert is_valid is True
@@ -431,7 +431,7 @@ class TestAuditLogger:
         # Restart: new logger should truncate the partial line
         logger2 = AuditLogger(log_path)
         assert logger2.sequence == 2  # Continues after 2 valid events
-        logger2.create_and_log(agent_id="hanuman", action="test3", decision="allow")
+        logger2.create_and_log(agent_id="vishnu", action="test3", decision="allow")
 
         is_valid, reason = AuditVerifier.verify_file(log_path)
         assert is_valid is True

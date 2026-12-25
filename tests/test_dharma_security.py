@@ -302,7 +302,7 @@ class TestCanonicalResourceAuthorization:
         # File doesn't exist yet, but path is within workspace
         req = AuthorizationRequest(
             action="file.write",
-            agent_id="hanuman",
+            agent_id="vishnu",
             resource_path=new_file,
             resource="worktree",
         )
@@ -320,7 +320,7 @@ class TestApprovalEvidenceContract:
     def _make_valid_approval(self, action="git.push"):
         now = datetime.now(timezone.utc)
         return ApprovalEvidence(
-            agent_id="hanuman",
+            agent_id="vishnu",
             task_id="task-001",
             repository_id="AM-Analytica/Vishwakarma",
             action=action,
@@ -335,7 +335,7 @@ class TestApprovalEvidenceContract:
         """No approval provided for approval-required action → DENY."""
         req = AuthorizationRequest(
             action="git.push",
-            agent_id="hanuman",
+            agent_id="vishnu",
             remote="origin",
             ref="milestone/4.1-dharma-core",
             resource="feature_refs",
@@ -415,9 +415,9 @@ class TestApprovalEvidenceContract:
             approved_at=now.isoformat(),
             expires_at=(now + timedelta(hours=1)).isoformat(),
         )
-        # The approval is for maya, not hanuman
+        # The approval is for maya, not vishnu
         assert ev.agent_id == "maya"
-        assert ev.agent_id != "hanuman"
+        assert ev.agent_id != "vishnu"
 
     def test_unparseable_expiry_fails_closed(self):
         """Unparseable expiry timestamp → treated as expired (fail closed)."""
@@ -532,7 +532,7 @@ class TestAuditDurability:
         # Restart
         logger2 = AuditLogger(log_path)
         logger2.create_and_log(
-            agent_id="hanuman",
+            agent_id="vishnu",
             action="test_after_restart",
             decision="deny",
         )
