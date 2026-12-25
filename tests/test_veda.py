@@ -1,5 +1,10 @@
 from vishwakarma.veda import VedaStore
 from vishwakarma.cli import main
+from vishwakarma.graph import Brahma
+from vishwakarma.agents.base import AgentResult
+from vishwakarma.agents.triveni_maya import TriveniMayaAgent
+from vishwakarma.triveni.interfaces import LLMResponse
+import pytest
 
 
 def test_projects_sessions_and_history_persist_across_store_restart(tmp_path):
@@ -40,3 +45,48 @@ def test_cli_project_and_session_lifecycle(tmp_path, capsys):
     project_id = VedaStore(db).list_projects()[0].project_id
     main(["--veda-db", str(db), "--veda-action", "session-create", "--project-id", project_id])
     assert "Session:" in capsys.readouterr().out
+
+
+def test_resumed_session_history_reaches_both_agents_after_restart(tmp_path):
+    db = tmp_path / "veda.sqlite3"
+    repo = tmp_path / "repo"; repo.mkdir()
+    first = VedaStore(db)
+    project = first.register_project(repo)
+    session = first.create_session(project.project_id)
+    first.append_message(session.session_id, "user", "Use the division policy from the previous task")
+    restarted = VedaStore(db)
+    seen = []
+
+    class Capture:
+        def run(self, task, context):
+            seen.append(context.get("history", []))
+            return AgentResult(True, "result")
+
+    result = Brahma(Capture(), Capture(), veda=restarted, session_id=session.session_id).run("Continue the policy work")
+    assert result["status"] == "completed"
+    assert any("division policy" in item["content"] for item in seen[0])
+    assert any("division policy" in item["content"] for item in seen[1])
+
+
+def test_cli_rejects_cross_project_session_target(tmp_path):
+    db = tmp_path / "veda.sqlite3"
+    a = tmp_path / "a"; a.mkdir()
+    b = tmp_path / "b"; b.mkdir()
+    store = VedaStore(db)
+    project = store.register_project(a)
+    session = store.create_session(project.project_id)
+    with pytest.raises(SystemExit):
+        main(["--veda-db", str(db), "--session-id", session.session_id, "--target-repo", str(b), "follow up"])
+
+
+def test_triveni_request_contains_bounded_history():
+    seen = []
+
+    class Gateway:
+        def complete(self, *, profile, messages, context):
+            seen.append(messages[-1].content)
+            return LLMResponse(content="plan", profile=profile, model="fixture")
+
+    result = TriveniMayaAgent(Gateway()).run("follow up", {"history": [{"role": "user", "content": "prior decision"}]})
+    assert result.success is True
+    assert "prior decision" in seen[0]

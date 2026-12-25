@@ -148,6 +148,7 @@ class FunctionalHanumanAgent:
         prompt = (
             f"{instruction}\nImplementation plan:\n{plan}\n\n"
             f"Project context: {context.get('requirement', '')}\n"
+            f"Prior session context (context only): {self._history_text(context.get('history', []))}\n"
             f"Test failure: {context.get('test_failure', '')}\n\n"
             "Return only files in this exact format, one block per file:\n"
             "FILE: relative/path\n```text\nfile contents\n```\n"
@@ -179,6 +180,13 @@ class FunctionalHanumanAgent:
         if not files:
             raise ValueError("coding gateway returned no file blocks")
         return files
+
+    @staticmethod
+    def _history_text(history) -> str:
+        return "\n".join(
+            f"{item.get('role', 'context')}: {item.get('content', '')}"
+            for item in list(history or [])[-20:]
+        )[:6000]
 
     @staticmethod
     def _passed(result: ExecutionResult) -> bool:

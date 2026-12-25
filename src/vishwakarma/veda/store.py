@@ -19,6 +19,16 @@ def _safe(value: str) -> str:
     return _SECRET.sub(lambda m: m.group(1) + "=[REDACTED]", str(value))
 
 
+def _safe_json(value):
+    if isinstance(value, dict):
+        return {str(k): _safe_json(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_safe_json(v) for v in value]
+    if isinstance(value, str):
+        return _safe(value)
+    return value
+
+
 @dataclass(frozen=True)
 class Project:
     project_id: str
@@ -96,8 +106,9 @@ class VedaStore:
             row = db.execute("SELECT * FROM projects WHERE repository_path=?", (path,)).fetchone()
             if row:
                 return Project(row["project_id"], row["name"], row["repository_path"], json.loads(row["context_json"]))
-            db.execute("INSERT INTO projects VALUES (?,?,?,?)", (project_id, name or Path(path).name, path, json.dumps(context or {})))
-        return Project(project_id, name or Path(path).name, path, context or {})
+            clean_context = _safe_json(context or {})
+            db.execute("INSERT INTO projects VALUES (?,?,?,?)", (project_id, name or Path(path).name, path, json.dumps(clean_context)))
+        return Project(project_id, name or Path(path).name, path, clean_context)
 
     def list_projects(self) -> list[Project]:
         with self._connect() as db:

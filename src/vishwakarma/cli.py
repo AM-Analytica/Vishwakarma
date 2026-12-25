@@ -116,11 +116,19 @@ def main(argv=None):
     if args.project_id and not session_id:
         if veda is None:
             veda = VedaStore(args.veda_db)
+        project = veda.get_project(args.project_id)
+        if args.target_repo and str(__import__("pathlib").Path(args.target_repo).resolve()) != project.repository_path:
+            parser.error("project does not match --target-repo")
         session_id = veda.create_session(args.project_id).session_id
     if session_id:
         if veda is None:
             veda = VedaStore(args.veda_db)
-        veda.get_session(session_id)
+        session = veda.get_session(session_id)
+        if args.project_id and session.project_id != args.project_id:
+            parser.error("session does not belong to the selected project")
+        project = veda.get_project(session.project_id)
+        if args.target_repo and str(__import__("pathlib").Path(args.target_repo).resolve()) != project.repository_path:
+            parser.error("session project does not match --target-repo")
 
     if args.maya == "llm" and not args.dev_mode:
         print("ERROR: --maya llm requires --dev-mode (legacy direct-provider bypass)")
