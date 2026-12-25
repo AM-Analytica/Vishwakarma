@@ -11,3 +11,4 @@ build/
 infrastructure/triveni/.env
 infrastructure/triveni/*.log
 config/.env
+.vishwakarma/

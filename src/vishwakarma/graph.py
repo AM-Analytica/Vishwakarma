@@ -39,7 +39,7 @@ class Brahma:
         >>> result["implementation"]  # Hanuman's implementation
     """
 
-    def __init__(self, design_agent: AgentBackend, coding_agent: AgentBackend, delivery_service=None):
+    def __init__(self, design_agent: AgentBackend, coding_agent: AgentBackend, delivery_service=None, veda=None, session_id: str | None = None):
         if not isinstance(design_agent, AgentBackend):
             raise TypeError(
                 f"design_agent must satisfy the AgentBackend protocol, "
@@ -53,6 +53,8 @@ class Brahma:
         self.design_agent = design_agent
         self.coding_agent = coding_agent
         self.delivery_service = delivery_service
+        self.veda = veda
+        self.session_id = session_id
         self.graph = self._build_graph()
 
     def _maya_node(self, state: WorkflowState) -> dict:
@@ -146,11 +148,13 @@ class Brahma:
         """
         if not requirement or not isinstance(requirement, str):
             raise ValueError("requirement must be a non-empty string")
+        history = self.veda.history(self.session_id) if self.veda and self.session_id else []
         result = self.graph.invoke({
             "requirement": requirement,
             "status": "running",
             "error": "",
             "failed_agent": "",
+            "history": history,
         })
         if self.delivery_service is not None and result.get("status") == "completed":
             delivery = self.delivery_service.deliver_from_workflow(result)
@@ -159,4 +163,13 @@ class Brahma:
             if not delivery.success:
                 result["status"] = "failed"
                 result["error"] = delivery.error
+        if self.veda and self.session_id:
+            self.veda.append_message(self.session_id, "user", requirement)
+            self.veda.append_message(self.session_id, "assistant", result.get("implementation") or result.get("error", ""))
+            delivery = result.get("delivery") or {}
+            self.veda.record_task(
+                self.session_id, requirement=requirement, status=result.get("status", "failed"),
+                plan=result.get("plan", ""), implementation=result.get("implementation", ""),
+                test_results=result.get("test_results", ""), pr_url=delivery.get("pr_url", ""),
+            )
         return result

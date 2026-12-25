@@ -15,6 +15,7 @@ The governance layer wraps agent construction, not the orchestration logic.
 from __future__ import annotations
 
 import os
+import subprocess
 from typing import Optional
 
 from .agents.base import AgentBackend
@@ -114,6 +115,8 @@ class GovernedBrahma:
         hanuman_mode: str = "mock",
         target_repo: Optional[str] = None,
         approval_provider=None,
+        veda=None,
+        session_id: Optional[str] = None,
     ) -> Brahma:
         """Create a governed Brahma orchestrator.
 
@@ -151,7 +154,7 @@ class GovernedBrahma:
 
         if maya_mode == "mock":
             design_agent: AgentBackend = MayaAgent()
-            return Brahma(design_agent=design_agent, coding_agent=coding_agent, delivery_service=delivery_service)
+            return Brahma(design_agent=design_agent, coding_agent=coding_agent, delivery_service=delivery_service, veda=veda, session_id=session_id)
 
         # Governed Triveni mode — MANDATORY governance
         if maya_mode == "triveni":
@@ -192,7 +195,7 @@ class GovernedBrahma:
                 profile="architect",
             )
 
-            return Brahma(design_agent=design_agent, coding_agent=coding_agent, delivery_service=delivery_service)
+            return Brahma(design_agent=design_agent, coding_agent=coding_agent, delivery_service=delivery_service, veda=veda, session_id=session_id)
 
         raise DharmaError(f"Unknown maya mode: {maya_mode}")
 
@@ -269,10 +272,16 @@ class GovernedBrahma:
             approval_provider=approval_provider,
         )
         delivery_gateway = DharmaGateway(self._evaluator, self._audit)
+        remote_url = subprocess.run(["git", "config", "--get", "remote.origin.url"], cwd=target_repo, capture_output=True, text=True, timeout=10).stdout.strip()
+        repository = None
+        if "github.com/" in remote_url:
+            repository = remote_url.removesuffix(".git").split("github.com/")[-1]
+        elif "github.com:" in remote_url:
+            repository = remote_url.removesuffix(".git").split("github.com:")[-1]
         delivery = GitDeliveryService(
             gateway=delivery_gateway,
             context=PolicyContext(repository_id=repository_id),
-            pr_client=GhPullRequestClient(),
+            pr_client=GhPullRequestClient(repository=repository),
         )
         return agent, delivery
 

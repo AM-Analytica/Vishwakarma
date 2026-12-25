@@ -25,6 +25,7 @@
 | M4.3.2.1 | milestone-4.3.2.1 | Context optimization |
 | M4.3.2.2 | milestone-4.3.2.2 | Local Codex workflow validation ([release record](../CHANGELOG.md)) |
 | M5.0 | pending | Functional Hanuman MVP (implementation in progress) |
+| M6.0 | pending | Veda persistent memory and session management |
 
 ## Active / Pending
 
@@ -33,6 +34,7 @@
 | M4.3.2.2 closure | docs/4.3.2.2-closure | Closed | [PR #13](https://github.com/AM-Analytica/Vishwakarma/pull/13) merged and verified |
 | M4.3.3 | feat/4.3.3-governed-sandbox-integration | Authorized | [Governed sandbox, WorktreeManager, transfers and POC-17](validation/m4.3.3.md) |
 | M5.0 | feat/5.0-hanuman-mvp | In progress | Functional Hanuman, governed execution, correction loop and calculator demonstration |
+| M6.0 | feat/6.0-veda-mvp | In progress | SQLite projects, sessions, bounded history and CLI resume |
 
 ## Upcoming (Not Authorized)
 
