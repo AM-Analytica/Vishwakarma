@@ -135,9 +135,9 @@ class TestWorkspaceCreation:
         assert (Path(ws.path) / ".git").exists()
 
     def test_worktree_has_branch_name(self, manager):
-        ws = manager.create(branch_prefix="hanuman")
-        assert ws.branch.startswith("hanuman/")
-        assert len(ws.branch) > len("hanuman/")
+        ws = manager.create(branch_prefix="vishnu")
+        assert ws.branch.startswith("vishnu/")
+        assert len(ws.branch) > len("vishnu/")
 
     def test_unique_branch_names(self, manager):
         ws1 = manager.create()
@@ -381,10 +381,10 @@ class TestRegression:
         assert isinstance(result, AgentResult)
         assert result.success is True
 
-    def test_mock_hanuman_still_works(self):
-        from vishwakarma.agents.hanuman import HanumanAgent
+    def test_mock_vishnu_still_works(self):
+        from vishwakarma.agents.vishnu import VishnuAgent
         from vishwakarma.agents.base import AgentResult
-        agent = HanumanAgent()
+        agent = VishnuAgent()
         result = agent.run("test plan", {})
         assert isinstance(result, AgentResult)
         assert result.success is True
@@ -392,7 +392,7 @@ class TestRegression:
     def test_brahma_mock_workflow_still_works(self):
         from vishwakarma.graph import Brahma
         from vishwakarma.agents.maya import MayaAgent
-        from vishwakarma.agents.hanuman import HanumanAgent
-        brahma = Brahma(design_agent=MayaAgent(), coding_agent=HanumanAgent())
+        from vishwakarma.agents.vishnu import VishnuAgent
+        brahma = Brahma(design_agent=MayaAgent(), coding_agent=VishnuAgent())
         result = brahma.run("test requirement")
         assert result["status"] == "completed"

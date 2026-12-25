@@ -17,7 +17,7 @@ def test_cli_runs_requirement():
     output = captured.getvalue()
     assert "Vishwakarma" in output
     assert "Maya" in output
-    assert "Hanuman" in output
+    assert "Vishnu" in output
     assert "completed" in output
     assert result["requirement"] == "test requirement"
     assert "plan" in result
@@ -46,7 +46,7 @@ def test_cli_returns_nonzero_on_failure():
     """The CLI should return 1 when the workflow fails."""
     import vishwakarma.cli as cli_module
     from vishwakarma.agents.base import AgentResult
-    from vishwakarma.agents.hanuman import HanumanAgent
+    from vishwakarma.agents.vishnu import VishnuAgent
 
     class FailingDesign:
         def run(self, task: str, context: dict) -> AgentResult:
@@ -55,7 +55,7 @@ def test_cli_returns_nonzero_on_failure():
     original_brahma = cli_module.Brahma
     try:
         cli_module.Brahma = lambda **kw: original_brahma(
-            design_agent=FailingDesign(), coding_agent=HanumanAgent()
+            design_agent=FailingDesign(), coding_agent=VishnuAgent()
         )
         captured = StringIO()
         with redirect_stdout(captured):

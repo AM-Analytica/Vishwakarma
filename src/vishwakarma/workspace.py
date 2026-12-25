@@ -1,6 +1,6 @@
 """Git worktree workspace management for Vishwakarma.
 
-Provides isolated workspaces for coding agents (like Hanuman) using
+Provides isolated workspaces for coding agents (like Vishnu) using
 Git worktrees. Worktrees are separate working directories linked to
 the same repository, allowing agents to operate on code without
 touching Vishwakarma's own source.

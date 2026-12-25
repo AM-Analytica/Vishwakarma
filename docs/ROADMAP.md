@@ -6,7 +6,7 @@
 
 | Milestone | Tag | Summary |
 |-----------|-----|---------|
-| M1.0 | milestone-1.0.0 | Brahma, Maya, Hanuman skeleton |
+| M1.0 | milestone-1.0.0 | Brahma, Maya, Vishnu skeleton |
 | M1.2 | milestone-1.2.0 | Foundation hardening |
 | M2.0 | milestone-2.0.0 | LLM-powered Maya |
 | M2.1 | milestone-2.1.0 | Live validation |
@@ -14,7 +14,7 @@
 | M2.2.1 | milestone-2.2.1 | Triveni fixes |
 | M2.2.2 | milestone-2.2.2 | GitHub governance |
 | M2.3 | milestone-2.3.0 | Maya migration to Triveni |
-| M3.0 | milestone-3.0-research | Hanuman/Triveni research |
+| M3.0 | milestone-3.0-research | Vishnu/Triveni research |
 | M3.1 | milestone-3.1.0 | Workspace management |
 | M4.0 | milestone-4.0.0 | Dharma architecture |
 | M4.2 | milestone-4.2.0 | Dharma authorization |
@@ -24,7 +24,7 @@
 | M4.3.2 | milestone-4.3.2 | ExecutionSandbox Foundation (21/22 controls) |
 | M4.3.2.1 | milestone-4.3.2.1 | Context optimization |
 | M4.3.2.2 | milestone-4.3.2.2 | Local Codex workflow validation ([release record](../CHANGELOG.md)) |
-| M5.0 | pending | Functional Hanuman MVP (implementation in progress) |
+| M5.0 | pending | Functional Hanuman MVP (implementation complete; historical name preserved) |
 | M6.0 | pending | Veda persistent memory and session management |
 
 ## Active / Pending
@@ -33,8 +33,9 @@
 |-----------|--------|--------|------------|
 | M4.3.2.2 closure | docs/4.3.2.2-closure | Closed | [PR #13](https://github.com/AM-Analytica/Vishwakarma/pull/13) merged and verified |
 | M4.3.3 | feat/4.3.3-governed-sandbox-integration | Authorized | [Governed sandbox, WorktreeManager, transfers and POC-17](validation/m4.3.3.md) |
-| M5.0 | feat/5.0-hanuman-mvp | In progress | Functional Hanuman, governed execution, correction loop and calculator demonstration |
+| M5.0 | feat/5.0-hanuman-mvp | Complete | Functional Hanuman, governed execution, correction loop and calculator demonstration |
 | M6.0 | feat/6.0-veda-mvp | In progress | SQLite projects, sessions, bounded history and CLI resume |
+| M6.0 rename | feat/6.0-vishnu-rename | In progress | Focused Hanuman-to-Vishnu source/configuration/documentation rename |
 
 ## Upcoming (Not Authorized)
 

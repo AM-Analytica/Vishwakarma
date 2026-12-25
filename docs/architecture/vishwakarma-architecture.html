@@ -104,7 +104,7 @@
         <line x1="400" y1="75" x2="400" y2="130" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
         <text x="415" y="105" fill="#94a3b8" font-size="8">design</text>
 
-        <!-- Brahma → Hanuman (conditional) -->
+        <!-- Brahma → Vishnu (conditional) -->
         <line x1="480" y1="75" x2="480" y2="130" stroke="#34d399" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowhead-emerald)"/>
         <text x="495" y="105" fill="#94a3b8" font-size="8">if not failed</text>
 
@@ -116,7 +116,7 @@
         <line x1="400" y1="195" x2="400" y2="320" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowhead-amber)"/>
         <text x="415" y="260" fill="#fbbf24" font-size="8">complete("architect")</text>
 
-        <!-- Hanuman → Triveni (future, dashed) -->
+        <!-- Vishnu → Triveni (future, dashed) -->
         <line x1="480" y1="195" x2="480" y2="320" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowhead-amber)"/>
         <text x="495" y="260" fill="#94a3b8" font-size="8">future</text>
 
@@ -149,7 +149,7 @@
         <rect x="360" y="22" width="240" height="55" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
         <text x="480" y="44" fill="white" font-size="12" font-weight="600" text-anchor="middle">Brahma</text>
         <text x="480" y="60" fill="#94a3b8" font-size="9" text-anchor="middle">LangGraph · Sequential Workflow</text>
-        <text x="480" y="72" fill="#34d399" font-size="8" text-anchor="middle">START → Maya → [conditional] → Hanuman → END</text>
+        <text x="480" y="72" fill="#34d399" font-size="8" text-anchor="middle">START → Maya → [conditional] → Vishnu → END</text>
 
         <!-- ===== AGENTS BOUNDARY ===== -->
         <rect x="200" y="115" width="560" height="100" rx="8" fill="rgba(6, 78, 59, 0.08)" stroke="#34d399" stroke-width="1" stroke-dasharray="4,4"/>
@@ -161,11 +161,11 @@
         <text x="400" y="175" fill="#94a3b8" font-size="8" text-anchor="middle">Design Agent</text>
         <text x="400" y="188" fill="#22d3ee" font-size="8" text-anchor="middle">MayaAgent | LLMMayaAgent</text>
 
-        <!-- Hanuman (mock) -->
+        <!-- Vishnu (mock) -->
         <rect x="480" y="140" width="120" height="60" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
-        <text x="540" y="160" fill="white" font-size="11" font-weight="600" text-anchor="middle">Hanuman</text>
+        <text x="540" y="160" fill="white" font-size="11" font-weight="600" text-anchor="middle">Vishnu</text>
         <text x="540" y="175" fill="#94a3b8" font-size="8" text-anchor="middle">Coding Agent (mock)</text>
-        <text x="540" y="188" fill="#94a3b8" font-size="8" text-anchor="middle">HanumanAgent</text>
+        <text x="540" y="188" fill="#94a3b8" font-size="8" text-anchor="middle">VishnuAgent</text>
 
         <!-- Future Agents -->
         <rect x="620" y="140" width="120" height="60" rx="6" fill="rgba(30, 41, 59, 0.3)" stroke="#475569" stroke-width="1" stroke-dasharray="4,3"/>
@@ -265,7 +265,7 @@
         </div>
         <ul>
           <li>• LangGraph StateGraph workflow</li>
-          <li>• Sequential: Maya → [conditional] → Hanuman → END</li>
+          <li>• Sequential: Maya → [conditional] → Vishnu → END</li>
           <li>• AgentBackend Protocol (dependency injection)</li>
           <li>• Error sanitization — type name only, no raw exceptions</li>
           <li>• WorkflowState: status, error, failed_agent fields</li>
@@ -292,14 +292,14 @@
       <div class="card">
         <div class="card-header">
           <div class="card-dot cyan"></div>
-          <h3>Agent Layer — Maya & Hanuman</h3>
+          <h3>Agent Layer — Maya & Vishnu</h3>
         </div>
         <ul>
           <li>• MayaAgent (mock): deterministic plan generation</li>
           <li>• LLMMayaAgent: OpenAI SDK → OpenRouter (M2, pre-Triveni)</li>
-          <li>• HanumanAgent (mock): echoes plan as implementation</li>
+          <li>• VishnuAgent (mock): echoes plan as implementation</li>
           <li>• M2.3: Maya migration to Triveni profiles</li>
-          <li>• M3: LLM-powered Hanuman via Triveni "coding" profile</li>
+          <li>• M3: LLM-powered Vishnu via Triveni "coding" profile</li>
           <li>• AgentResult: success, output, error (sanitized)</li>
         </ul>
       </div>

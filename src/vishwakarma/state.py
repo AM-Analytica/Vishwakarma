@@ -13,10 +13,10 @@ class WorkflowState(TypedDict):
     Fields:
         requirement: The input requirement from the user.
         plan: Maya's implementation plan derived from the requirement.
-        implementation: Hanuman's implementation result derived from the plan.
+        implementation: Vishnu's implementation result derived from the plan.
         status: Workflow status — "running", "completed", or "failed".
         error: Human-readable error message. Empty string when no error.
-        failed_agent: Name of the agent that failed ("maya" or "hanuman").
+        failed_agent: Name of the agent that failed ("maya" or "vishnu").
             Empty string when no agent has failed.
     """
 

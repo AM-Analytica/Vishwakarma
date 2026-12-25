@@ -41,7 +41,7 @@ class AgentBackend(Protocol):
         """Process a task and return an AgentResult.
 
         Args:
-            task: The input task (requirement for Maya, plan for Hanuman).
+            task: The input task (requirement for Maya, plan for Vishnu).
             context: Additional context from the workflow state.
 
         Returns:

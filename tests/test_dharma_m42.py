@@ -71,7 +71,7 @@ def identity_registry():
         agent_id="maya", display_name="Maya", autonomy_level=0,
     ))
     reg.register_agent(AgentIdentity(
-        agent_id="hanuman", display_name="Hanuman", autonomy_level=1,
+        agent_id="vishnu", display_name="Vishnu", autonomy_level=1,
     ))
     reg.register_repository(RepositoryIdentity(
         repository_id="AM-Analytica/Vishwakarma",
@@ -157,9 +157,9 @@ class TestCrossTaskReuse:
 
 class TestCrossAgentReuse:
     def test_capability_bound_to_specific_agent(self, identity_registry, capability_issuer):
-        """A capability for maya cannot be used by hanuman."""
+        """A capability for maya cannot be used by vishnu."""
         maya = identity_registry.get_agent("maya")
-        hanuman = identity_registry.get_agent("hanuman")
+        vishnu = identity_registry.get_agent("vishnu")
         task = identity_registry.create_task("maya", "repo", "/workspace")
 
         cap = capability_issuer.issue(
@@ -170,7 +170,7 @@ class TestCrossAgentReuse:
         )
 
         assert cap.agent_id == "maya"
-        assert cap.agent_id != hanuman.agent_id
+        assert cap.agent_id != vishnu.agent_id
 
 
 # ─── Unauthorized repository access ────────────────────────────
@@ -422,7 +422,7 @@ class TestOperationDigestMismatch:
 
 class TestUnauthorizedProfile:
     def test_maya_cannot_use_coding_profile(self, evaluator, trusted_context):
-        """Maya (L0) cannot use the 'coding' profile (Hanuman's)."""
+        """Maya (L0) cannot use the 'coding' profile (Vishnu's)."""
         req = AuthorizationRequest(
             action="llm.inference",
             agent_id="maya",

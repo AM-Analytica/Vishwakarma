@@ -35,7 +35,7 @@ Both interfaces (embedded Python + HTTP) will eventually share:
 
 ## Why Triveni Exists
 
-Before Triveni, each LLM-powered agent (currently only `LLMMayaAgent`) managed its own provider credentials, model configuration, timeout settings, and error handling independently. As additional agents are introduced (LLM-powered Hanuman, future agents), this approach creates:
+Before Triveni, each LLM-powered agent (currently only `LLMMayaAgent`) managed its own provider credentials, model configuration, timeout settings, and error handling independently. As additional agents are introduced (LLM-powered Vishnu, future agents), this approach creates:
 
 - **Credential duplication** — each agent needs the same API key configured separately.
 - **Configuration drift** — timeout, retry, and model settings diverge across agents.
@@ -49,7 +49,7 @@ Triveni solves this by centralizing provider connectivity, credentials, model pr
 | | Brahma | Triveni |
 |---|---|---|
 | **Role** | Workflow orchestrator | LLM gateway |
-| **What it manages** | Agent execution lifecycle (Maya → Hanuman → END) | LLM provider connectivity, credentials, profiles |
+| **What it manages** | Agent execution lifecycle (Maya → Vishnu → END) | LLM provider connectivity, credentials, profiles |
 | **What it knows about agents** | Everything — it calls their `run()` methods | Nothing — it serves LLM completions, not agent logic |
 | **What it knows about LLMs** | Nothing — it calls agent functions, not APIs | Everything — it routes requests to providers |
 | **Dependency direction** | Brahma depends on agents | Agents depend on Triveni (for LLM access) |
@@ -64,7 +64,7 @@ Brahma and Triveni operate at different layers. Brahma orchestrates *what agents
                     |
         +-----------+-----------+
         |           |           |
-       Maya      Hanuman    Future Agents
+       Maya      Vishnu    Future Agents
         |           |           |
         +-----------+-----------+
                     |
@@ -84,7 +84,7 @@ A profile is a named LLM configuration that abstracts the underlying provider an
 | Profile | Consumer | Model | Max tokens | Timeout | Retries |
 |---------|----------|-------|-----------|---------|---------|
 | `architect` | Maya | `openrouter/z-ai/glm-5.2` | 4096 | 60s | 0 |
-| `coding` | Hanuman (future) | `openrouter/z-ai/glm-5.2` | 8192 | 120s | 0 |
+| `coding` | Vishnu (future) | `openrouter/z-ai/glm-5.2` | 8192 | 120s | 0 |
 | `economical` | Future agents | `openrouter/z-ai/glm-5.2` (placeholder) | 2048 | 60s | 0 |
 
 ### How Profiles Work

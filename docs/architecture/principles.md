@@ -16,13 +16,13 @@ override — the Playbook.
 
 An agent should do the minimum necessary to accomplish its task. Don't
 add autonomy, tool access, or execution scope that isn't needed for the
-current milestone. Hanuman doesn't need shell access until it can be
+current milestone. Vishnu doesn't need shell access until it can be
 governed by Dharma. Maya doesn't need tool calling until a use case
 requires it.
 
 ## 2. Agent versus Deterministic Tool Separation
 
-Agents (Maya, Hanuman) make LLM-powered decisions. Deterministic tools
+Agents (Maya, Vishnu) make LLM-powered decisions. Deterministic tools
 (Triveni, WorktreeManager, Dharma) enforce rules and provide
 infrastructure. Agents do not implement policy. Tools do not make
 LLM-powered decisions. This separation prevents policy bypass through
@@ -59,7 +59,7 @@ configuration that bypasses these authorities.
 ## 7. Progressive Autonomy
 
 Agents gain capabilities incrementally, in dependency order. Maya gained
-LLM power (M2) before Hanuman. Hanuman will gain LLM power (M3) only
+LLM power (M2) before Vishnu. Vishnu will gain LLM power (M3) only
 after Dharma governance exists (M4). Each capability addition requires
 explicit approval.
 
@@ -68,7 +68,7 @@ explicit approval.
 Where milestones have no technical dependency, they may proceed in
 parallel. Where dependencies exist, the dependency must complete first.
 M2.3 (Maya→Triveni) has no dependency on M3.1 (WorktreeManager).
-M3 (Hanuman LLM) depends on M4 (Dharma).
+M3 (Vishnu LLM) depends on M4 (Dharma).
 
 ## 9. Resource Proportionality
 

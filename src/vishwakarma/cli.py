@@ -5,7 +5,7 @@ import argparse
 from .agents.maya import MayaAgent
 from .agents.llm_maya import LLMMayaAgent
 from .agents.triveni_maya import TriveniMayaAgent
-from .agents.hanuman import HanumanAgent
+from .agents.vishnu import VishnuAgent
 from .graph import Brahma
 from .triveni import EmbeddedTriveni, ProfileRegistry
 from .veda import VedaStore
@@ -19,7 +19,7 @@ def _print_result(result, brahma=None):
     if result.get("plan"):
         print(f"Maya's Plan:\n{result['plan']}\n")
     if result.get("implementation"):
-        print(f"Hanuman's Implementation:\n{result['implementation']}\n")
+        print(f"Vishnu's Implementation:\n{result['implementation']}\n")
     if result.get("error"):
         print(f"Error: {result['error']}\n")
     if result.get("delivery"):
@@ -71,14 +71,14 @@ def main(argv=None):
         help="Enable governed execution with Dharma enforcement.",
     )
     parser.add_argument(
-        "--hanuman",
+        "--vishnu",
         choices=["mock", "functional"],
         default="mock",
-        help="Hanuman coding backend. functional requires --target-repo and governed services.",
+        help="Vishnu coding backend. functional requires --target-repo and governed services.",
     )
     parser.add_argument(
         "--target-repo",
-        help="Existing Git repository for functional Hanuman worktree execution.",
+        help="Existing Git repository for functional Vishnu worktree execution.",
     )
     parser.add_argument("--veda-db", default=".vishwakarma/veda.sqlite3", help="SQLite database for projects and sessions.")
     parser.add_argument("--veda-action", choices=["project-create", "project-list", "session-create", "session-list", "session-resume"], help="Manage persistent Veda projects/sessions.")
@@ -155,7 +155,7 @@ def main(argv=None):
                 maya_mode="triveni",
                 agent_id="maya",
                 repository_id="AM-Analytica/Vishwakarma",
-                hanuman_mode=args.hanuman,
+                vishnu_mode=args.vishnu,
                 target_repo=args.target_repo,
                 veda=veda,
                 session_id=session_id,
@@ -175,13 +175,13 @@ def main(argv=None):
         design_agent = LLMMayaAgent()
     else:
         design_agent = MayaAgent()
-    if args.hanuman == "functional":
+    if args.vishnu == "functional":
         from .governed import GovernedBrahma
         try:
             brahma = GovernedBrahma().create_orchestrator(
                 args.requirement,
                 maya_mode="mock" if args.maya == "mock" else "triveni",
-                hanuman_mode="functional",
+                vishnu_mode="functional",
                 target_repo=args.target_repo,
                 repository_id=args.target_repo or "",
                 veda=veda,
@@ -190,11 +190,11 @@ def main(argv=None):
         except Exception as exc:
             return {
                 "requirement": args.requirement, "status": "failed",
-                "error": f"Functional Hanuman setup failed: {type(exc).__name__}",
-                "plan": "", "implementation": "", "failed_agent": "hanuman",
+                "error": f"Functional Vishnu setup failed: {type(exc).__name__}",
+                "plan": "", "implementation": "", "failed_agent": "vishnu",
             }
     else:
-        brahma = Brahma(design_agent=design_agent, coding_agent=HanumanAgent(), veda=veda, session_id=session_id)
+        brahma = Brahma(design_agent=design_agent, coding_agent=VishnuAgent(), veda=veda, session_id=session_id)
     result = brahma.run(args.requirement)
 
     print("=== Vishwakarma — Brahma Orchestration ===\n")
@@ -203,7 +203,7 @@ def main(argv=None):
     if result.get("plan"):
         print(f"Maya's Plan:\n{result['plan']}\n")
     if result.get("implementation"):
-        print(f"Hanuman's Implementation:\n{result['implementation']}\n")
+        print(f"Vishnu's Implementation:\n{result['implementation']}\n")
     if result.get("error"):
         print(f"Error: {result['error']}\n")
     if result.get("delivery"):

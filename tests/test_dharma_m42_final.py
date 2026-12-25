@@ -543,12 +543,12 @@ class TestSecurityEvidence:
     def test_copied_capability_wrong_agent(self, identity_registry, capability_issuer):
         """A copied capability cannot be used by a different agent."""
         maya = identity_registry.get_agent("maya")
-        hanuman = identity_registry.get_agent("hanuman")
-        if hanuman is None:
+        vishnu = identity_registry.get_agent("vishnu")
+        if vishnu is None:
             identity_registry.register_agent(AgentIdentity(
-                agent_id="hanuman", display_name="Hanuman", autonomy_level=1,
+                agent_id="vishnu", display_name="Vishnu", autonomy_level=1,
             ))
-            hanuman = identity_registry.get_agent("hanuman")
+            vishnu = identity_registry.get_agent("vishnu")
 
         task = identity_registry.create_task("maya", "repo", "/workspace")
         cap = capability_issuer.issue(
@@ -557,9 +557,9 @@ class TestSecurityEvidence:
             permitted_profiles=frozenset({"architect"}),
             permitted_resources=frozenset({"llm_profile"}),
         )
-        # Capability is bound to maya, not hanuman
+        # Capability is bound to maya, not vishnu
         assert cap.agent_id == "maya"
-        assert cap.agent_id != hanuman.agent_id
+        assert cap.agent_id != vishnu.agent_id
 
     def test_restart_invalidates_revoked_capabilities(self, identity_registry, capability_issuer):
         """After restart, previously revoked capabilities are not revived."""

@@ -97,7 +97,7 @@ class AgentDefinition:
     """Definition of an agent in the policy.
 
     Attributes:
-        name: Agent name (e.g., 'maya', 'hanuman').
+        name: Agent name (e.g., 'maya', 'vishnu').
         description: Human-readable description.
         autonomy_level: Maximum permitted autonomy level (0-3).
         allow: Tuple of CapabilityEntry (allow rules).
