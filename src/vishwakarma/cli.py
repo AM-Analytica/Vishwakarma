@@ -87,6 +87,7 @@ def main(argv=None):
     parser.add_argument("--session-id")
     parser.add_argument("--project-name", default="")
     parser.add_argument("--telegram-action", choices=["start", "stop"], help="Start or stop the local Telegram long-polling bot.")
+    parser.add_argument("--telegram-maya", choices=["mock", "triveni"], default="mock", help="Maya mode for Telegram tasks; triveni enables governed real-model inference.")
     args = parser.parse_args(argv)
 
     if args.telegram_action:
@@ -104,10 +105,23 @@ def main(argv=None):
         authorized_users = {v for v in os.environ.get("VISHWAKARMA_TELEGRAM_USER_IDS", "").split(",") if v}
         authorized_chats = {v for v in os.environ.get("VISHWAKARMA_TELEGRAM_CHAT_IDS", "").split(",") if v}
         veda_for_bot = VedaStore(args.veda_db)
+        governed_bot = None
         def factory(project, session, approval):
             from .governed import GovernedBrahma
-            return GovernedBrahma().create_orchestrator(
-                "telegram task", maya_mode="mock", vishnu_mode="functional",
+            nonlocal governed_bot
+            governed_bot = GovernedBrahma()
+            def evidence_factory(request, chat_id, user_id):
+                task = governed_bot._identity_registry.get_task(request.task_id)
+                if task is None:
+                    return None
+                pending = governed_bot._approval_manager.request_approval(
+                    request.agent_id, request.task_id, task.repository_id,
+                    request.action, request.resource, request.canonical_digest(),
+                )
+                return governed_bot._approval_manager.approve(pending.request_id, user_id)
+            bot.approval_evidence_factory = evidence_factory
+            return governed_bot.create_orchestrator(
+                "telegram task", maya_mode=args.telegram_maya, vishnu_mode="functional",
                 target_repo=project.repository_path, repository_id=project.repository_path,
                 veda=veda_for_bot, session_id=session.session_id, approval_provider=approval,
             )

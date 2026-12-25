@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import threading
+import secrets
 from dataclasses import dataclass
 from typing import Callable
 
@@ -22,6 +23,7 @@ except ImportError:  # pragma: no cover - exercised by installation/runtime chec
 class PendingApproval:
     task_id: str
     chat_id: str
+    user_id: str
     request: object
     event: threading.Event
     approved: bool | None = None
@@ -120,23 +122,23 @@ class TelegramAdapter:
             await update.message.reply_text("Another development task is active; please wait."); return
         try:
             await update.message.reply_text("Requirement received; Maya and Vishnu are working.")
-            result = await asyncio.to_thread(self._run, update.message.text, mapping, str(update.effective_chat.id))
+            result = await asyncio.to_thread(self._run, update.message.text, mapping, str(update.effective_chat.id), str(update.effective_user.id))
             await update.message.reply_text(self._result_text(result))
         finally:
             self._task_lock.release()
 
-    def _run(self, requirement, mapping, chat_id):
+    def _run(self, requirement, mapping, chat_id, user_id):
         project = self.veda.get_project(mapping["project_id"])
         session = self.veda.get_session(mapping["session_id"])
         if session.project_id != project.project_id:
             raise ValueError("chat session/project mismatch")
-        orchestrator = self.orchestrator_factory(project, session, self.approval_provider(chat_id))
+        orchestrator = self.orchestrator_factory(project, session, self.approval_provider(chat_id, user_id))
         return orchestrator.run(requirement)
 
-    def approval_provider(self, chat_id: str):
+    def approval_provider(self, chat_id: str, user_id: str):
         def provide(_session, request):
-            key = f"approval:{request.task_id}:{request.correlation_id}"
-            pending = PendingApproval(request.task_id or "", str(chat_id), request, threading.Event())
+            key = secrets.token_urlsafe(6)
+            pending = PendingApproval(request.task_id or "", str(chat_id), str(user_id), request, threading.Event())
             self.pending[key] = pending
             if self.approval_notifier:
                 self.approval_notifier(str(chat_id), key, request)
@@ -146,7 +148,7 @@ class TelegramAdapter:
             self.pending.pop(key, None)
             if not pending.approved or not self.approval_evidence_factory:
                 return None
-            return self.approval_evidence_factory(request, str(chat_id))
+            return self.approval_evidence_factory(request, str(chat_id), str(user_id))
         return provide
 
     async def callback(self, update, context):
@@ -154,10 +156,10 @@ class TelegramAdapter:
         if not self.authorized(getattr(query.from_user, "id", ""), getattr(query.message.chat, "id", "")):
             await query.answer("Unauthorized", show_alert=True); return
         callback_data = query.data or ""
-        approved = callback_data.startswith("approval:approve:")
-        key = callback_data.split(":", 2)[-1] if callback_data.startswith("approval:") else callback_data
+        approved = callback_data.startswith("a:")
+        key = callback_data[2:] if callback_data[:2] in {"a:", "r:"} else callback_data
         pending = self.pending.get(key)
-        if not pending or pending.chat_id != str(query.message.chat.id):
+        if not pending or pending.chat_id != str(query.message.chat.id) or pending.user_id != str(query.from_user.id):
             await query.answer("Approval expired or mismatched", show_alert=True); return
         pending.approved = approved
         pending.event.set()
@@ -167,7 +169,7 @@ class TelegramAdapter:
     def approval_markup(key: str):
         if InlineKeyboardMarkup is None:
             return None
-        return InlineKeyboardMarkup([[InlineKeyboardButton("Approve", callback_data=f"approval:approve:{key}"), InlineKeyboardButton("Reject", callback_data=f"approval:reject:{key}")]])
+        return InlineKeyboardMarkup([[InlineKeyboardButton("Approve", callback_data=f"a:{key}"), InlineKeyboardButton("Reject", callback_data=f"r:{key}")]])
 
     @staticmethod
     def _result_text(result) -> str:
@@ -184,8 +186,17 @@ class TelegramAdapter:
         async def post_init(application):
             self._loop = asyncio.get_running_loop()
             if self.approval_notifier is None:
+                def review_message(request):
+                    task = getattr(request, "task_id", None) or "unknown"
+                    digest = getattr(request, "correlation_id", None) or "unknown"
+                    destination = getattr(request, "ref", None) or getattr(request, "resource_path", None) or "worktree"
+                    return (
+                        "Artifact review required before publication.\n"
+                        f"Task: {task}\nDigest: {digest}\nDestination: {destination}\n"
+                        "Review the generated files and choose Approve or Reject."
+                    )
                 self.approval_notifier = lambda chat, key, request: asyncio.run_coroutine_threadsafe(
-                    application.bot.send_message(chat_id=chat, text="Review generated artifacts and choose an action:", reply_markup=self.approval_markup(key)), self._loop
+                    application.bot.send_message(chat_id=chat, text=review_message(request), reply_markup=self.approval_markup(key)), self._loop
                 )
         app.post_init = post_init
         app.add_handler(CommandHandler("start", self.start)); app.add_handler(CommandHandler("help", self.help))
