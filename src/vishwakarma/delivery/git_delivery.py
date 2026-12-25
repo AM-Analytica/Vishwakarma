@@ -24,17 +24,24 @@ class PullRequestClient(Protocol):
 class GhPullRequestClient:
     """Minimal GitHub CLI adapter; credentials remain in gh's auth store."""
 
-    def __init__(self, runner: Callable[..., subprocess.CompletedProcess] | None = None):
+    def __init__(self, runner: Callable[..., subprocess.CompletedProcess] | None = None, repository: str | None = None):
         self._run = runner or subprocess.run
+        self._repository = repository
 
     def create(self, *, title: str, body: str, head: str, base: str) -> str:
+        command = ["gh", "pr", "create"]
+        if self._repository:
+            command.extend(["--repo", self._repository])
+        command.extend(["--title", title, "--body", body, "--head", head, "--base", base])
         result = self._run(
-            ["gh", "pr", "create", "--title", title, "--body", body,
-             "--head", head, "--base", base, "--json", "url"],
+            command,
             capture_output=True, text=True, timeout=60,
         )
         if result.returncode != 0:
             raise RuntimeError(result.stderr.strip() or "gh pr create failed")
+        urls = [word for word in result.stdout.split() if word.startswith("https://github.com/")]
+        if urls:
+            return urls[-1].rstrip(').,"')
         try:
             return json.loads(result.stdout)["url"]
         except (ValueError, KeyError) as exc:

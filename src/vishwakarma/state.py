@@ -33,3 +33,4 @@ class WorkflowState(TypedDict):
     branch: NotRequired[str]
     target_repo: NotRequired[str]
     delivery: NotRequired[dict]
+    history: NotRequired[list[dict[str, str]]]

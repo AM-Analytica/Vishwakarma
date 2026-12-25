@@ -51,6 +51,10 @@ vishwakarma --hanuman functional --target-repo C:\path\to\repo "Build a calculat
 # Functional mode pauses for a human to approve generated artifacts before publication.
 # Git delivery remains a governed control-plane operation; no protected-branch push or merge is performed.
 
+# Persistent Veda project/session management
+vishwakarma --veda-db .vishwakarma/veda.sqlite3 --veda-action project-create --target-repo C:\path\to\repo
+vishwakarma --veda-db .vishwakarma/veda.sqlite3 --veda-action session-resume --session-id SESSION_ID
+
 # Or as a module
 uv run python -m vishwakarma "Build a calculator"
 ```

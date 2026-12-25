@@ -98,10 +98,10 @@ def test_unapproved_path_is_rejected_before_git(tmp_path):
     assert gateway.actions == []
 
 
-def test_gh_adapter_returns_url_from_json():
+def test_gh_adapter_returns_plain_url_and_targets_repository():
     def runner(args, **kwargs):
-        return subprocess.CompletedProcess(args, 0, '{"url":"https://github.test/pr/2"}', "")
-    assert GhPullRequestClient(runner).create(title="t", body="b", head="h", base="main") == "https://github.test/pr/2"
+        return subprocess.CompletedProcess(args, 0, 'https://github.com/owner/repo/pull/2\n', "")
+    assert GhPullRequestClient(runner, repository="owner/repo").create(title="t", body="b", head="h", base="main") == "https://github.com/owner/repo/pull/2"
 
 
 def test_secret_scanner_fails_closed_when_unavailable(tmp_path):

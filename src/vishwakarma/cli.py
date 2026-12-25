@@ -8,6 +8,7 @@ from .agents.triveni_maya import TriveniMayaAgent
 from .agents.hanuman import HanumanAgent
 from .graph import Brahma
 from .triveni import EmbeddedTriveni, ProfileRegistry
+from .veda import VedaStore
 
 
 def _print_result(result, brahma=None):
@@ -46,6 +47,7 @@ def main(argv=None):
     )
     parser.add_argument(
         "requirement",
+        nargs="?",
         help="The requirement to process through the Brahma orchestrator.",
     )
     parser.add_argument(
@@ -78,7 +80,55 @@ def main(argv=None):
         "--target-repo",
         help="Existing Git repository for functional Hanuman worktree execution.",
     )
+    parser.add_argument("--veda-db", default=".vishwakarma/veda.sqlite3", help="SQLite database for projects and sessions.")
+    parser.add_argument("--veda-action", choices=["project-create", "project-list", "session-create", "session-list", "session-resume"], help="Manage persistent Veda projects/sessions.")
+    parser.add_argument("--project-id")
+    parser.add_argument("--session-id")
+    parser.add_argument("--project-name", default="")
     args = parser.parse_args(argv)
+
+    veda = VedaStore(args.veda_db) if (
+        args.veda_action or args.project_id or args.session_id or args.veda_db != ".vishwakarma/veda.sqlite3"
+    ) else None
+    if args.veda_action:
+        if args.veda_action == "project-create":
+            project = veda.register_project(args.target_repo, name=args.project_name or None)
+            print(f"Project: {project.project_id} ({project.name})")
+        elif args.veda_action == "project-list":
+            for project in veda.list_projects():
+                print(f"{project.project_id}\t{project.name}\t{project.repository_path}")
+        elif args.veda_action == "session-create":
+            session = veda.create_session(args.project_id, title=args.project_name or "conversation")
+            print(f"Session: {session.session_id}")
+        elif args.veda_action == "session-list":
+            for session in veda.list_sessions(args.project_id):
+                print(f"{session.session_id}\t{session.title}")
+        elif args.veda_action == "session-resume":
+            session = veda.get_session(args.session_id)
+            print(f"Session: {session.session_id} project={session.project_id}")
+            for task in veda.list_tasks(session.session_id):
+                print(f"{task.status}\t{task.requirement}\t{task.pr_url}")
+        return {"status": "completed", "requirement": "", "plan": "", "implementation": ""}
+    if not args.requirement:
+        parser.error("requirement is required unless --veda-action is used")
+
+    session_id = args.session_id
+    if args.project_id and not session_id:
+        if veda is None:
+            veda = VedaStore(args.veda_db)
+        project = veda.get_project(args.project_id)
+        if args.target_repo and str(__import__("pathlib").Path(args.target_repo).resolve()) != project.repository_path:
+            parser.error("project does not match --target-repo")
+        session_id = veda.create_session(args.project_id).session_id
+    if session_id:
+        if veda is None:
+            veda = VedaStore(args.veda_db)
+        session = veda.get_session(session_id)
+        if args.project_id and session.project_id != args.project_id:
+            parser.error("session does not belong to the selected project")
+        project = veda.get_project(session.project_id)
+        if args.target_repo and str(__import__("pathlib").Path(args.target_repo).resolve()) != project.repository_path:
+            parser.error("session project does not match --target-repo")
 
     if args.maya == "llm" and not args.dev_mode:
         print("ERROR: --maya llm requires --dev-mode (legacy direct-provider bypass)")
@@ -107,6 +157,8 @@ def main(argv=None):
                 repository_id="AM-Analytica/Vishwakarma",
                 hanuman_mode=args.hanuman,
                 target_repo=args.target_repo,
+                veda=veda,
+                session_id=session_id,
             )
             result = brahma.run(args.requirement)
             _print_result(result, brahma)
@@ -132,6 +184,8 @@ def main(argv=None):
                 hanuman_mode="functional",
                 target_repo=args.target_repo,
                 repository_id=args.target_repo or "",
+                veda=veda,
+                session_id=session_id,
             )
         except Exception as exc:
             return {
@@ -140,7 +194,7 @@ def main(argv=None):
                 "plan": "", "implementation": "", "failed_agent": "hanuman",
             }
     else:
-        brahma = Brahma(design_agent=design_agent, coding_agent=HanumanAgent())
+        brahma = Brahma(design_agent=design_agent, coding_agent=HanumanAgent(), veda=veda, session_id=session_id)
     result = brahma.run(args.requirement)
 
     print("=== Vishwakarma — Brahma Orchestration ===\n")
