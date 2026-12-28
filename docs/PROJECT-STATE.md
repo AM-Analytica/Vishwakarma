@@ -5,9 +5,8 @@
 
 ## Current Milestone
 
-**M7.0** — Telegram Communication Interface MVP is in progress on `feat/7.0-telegram-mvp`.
-M6.0 Veda MVP implementation is complete and release pending (merged PR #17).
-The focused Hanuman-to-Vishnu rename is in progress on `feat/6.0-vishnu-rename`.
+**M8.0A** — Local CLI MVP validation is authorized and in progress after M7.0 merged through PR #19.
+M6.0 Veda MVP merged through PR #17; the Hanuman-to-Vishnu rename merged through PR #18.
 M5.1 Git Delivery Integration is merged through PR #16. M5.0 Functional Hanuman is merged through PR #15. M4.3.3 implementation is complete
 and release pending; see [implementation evidence](validation/m4.3.3.md).
 
@@ -36,7 +35,7 @@ Codex validated the Windows development and WSL testing workflow through PR crea
 
 | PR | Branch | Head | Status |
 |----|--------|------|--------|
-| Rename | feat/6.0-vishnu-rename | pending | Hanuman-to-Vishnu rename; human review required |
+| None | — | — | M8.0A validation is operational; generated changes require human review |
 
 The [M4.3.3 PR](https://github.com/AM-Analytica/Vishwakarma/pulls?q=head%3Afeat%2F4.3.3-governed-sandbox-integration)
 tracks the review head for `feat/4.3.3-governed-sandbox-integration`.
@@ -67,7 +66,9 @@ ARM64 preflight passed with 575 passed and 4 skipped. See the milestone evidence
 
 ## Next Authorized Action
 
-Complete M6.0 validation, then submit the feature branch PR for human review. Do not merge or tag.
+Complete M8.0A local CLI validation. Live LLM inference and GitHub delivery require
+explicit authorization for the provider, spending limit and disposable repository.
+Do not merge generated PRs or create release tags.
 
 ## Deferred Work
 
@@ -75,6 +76,6 @@ Complete M6.0 validation, then submit the feature branch PR for human review. Do
 |------|-----------|--------|
 | Independent watchdog (C-22) | M4.3.4 | Not authorized |
 | Functional Vishnu | M5.0 | Merged in PR #15 |
-| Veda memory and sessions | M6.0 | Implementation complete; release pending |
-| Telegram communication | M7.0 | In progress |
+| Veda memory and sessions | M6.0 | Merged in PR #17 |
+| Telegram communication | M7.0 | Merged in PR #19 |
 | Cloud execution | Future | Not authorized |

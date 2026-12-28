@@ -24,20 +24,21 @@
 | M4.3.2 | milestone-4.3.2 | ExecutionSandbox Foundation (21/22 controls) |
 | M4.3.2.1 | milestone-4.3.2.1 | Context optimization |
 | M4.3.2.2 | milestone-4.3.2.2 | Local Codex workflow validation ([release record](../CHANGELOG.md)) |
-| M5.0 | pending | Functional Hanuman MVP (implementation complete; historical name preserved) |
-| M6.0 | pending | Veda persistent memory and session management |
-| M7.0 | pending | Telegram communication adapter (local long polling) |
+| M5.0 | pending | Functional Vishnu MVP (merged PR #15; historical name preserved) |
+| M6.0 | pending | Veda persistent memory and session management (merged PR #17) |
+| M7.0 | pending | Telegram communication adapter (merged PR #19) |
 
 ## Active / Pending
 
 | Milestone | Branch | Status | Acceptance |
 |-----------|--------|--------|------------|
 | M4.3.2.2 closure | docs/4.3.2.2-closure | Closed | [PR #13](https://github.com/AM-Analytica/Vishwakarma/pull/13) merged and verified |
-| M4.3.3 | feat/4.3.3-governed-sandbox-integration | Authorized | [Governed sandbox, WorktreeManager, transfers and POC-17](validation/m4.3.3.md) |
-| M5.0 | feat/5.0-hanuman-mvp | Complete | Functional Hanuman, governed execution, correction loop and calculator demonstration |
-| M6.0 | feat/6.0-veda-mvp | In progress | SQLite projects, sessions, bounded history and CLI resume |
-| M6.0 rename | feat/6.0-vishnu-rename | In progress | Focused Hanuman-to-Vishnu source/configuration/documentation rename |
-| M7.0 | feat/7.0-telegram-mvp | In progress | Authorized Telegram sessions, governed tasks and approval callbacks |
+| M4.3.3 | feat/4.3.3-governed-sandbox-integration | Complete; release pending | [Governed sandbox, WorktreeManager, transfers and POC-17](validation/m4.3.3.md) |
+| M5.0 | feat/5.0-hanuman-mvp | Complete; merged PR #15 | Functional Vishnu, governed execution, correction loop and calculator demonstration |
+| M6.0 | feat/6.0-veda-mvp | Complete; merged PR #17 | SQLite projects, sessions, bounded history and CLI resume |
+| M6.0 rename | feat/6.0-vishnu-rename | Complete; merged PR #18 | Focused Hanuman-to-Vishnu source/configuration/documentation rename |
+| M7.0 | feat/7.0-telegram-mvp | Complete; merged PR #19 | Authorized Telegram sessions, governed tasks and approval callbacks |
+| M8.0A | docs/m8.0a-local-cli-validation | Active validation | Local CLI end-to-end validation; no Telegram required |
 
 ## Upcoming (Not Authorized)
 
